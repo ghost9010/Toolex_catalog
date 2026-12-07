@@ -1,0 +1,47 @@
+{
+  "id": "leverage_liquidation_risk",
+  "version": 1,
+  "title": "Leverage & Margin Risk Shield",
+  "subtitle": "Compute notional futures size, round-trip fee drag, stop loss drawdown & net ROE%.",
+  "accentHex": "#2979FF",
+  "inputs": [
+    { "key": "marginUsed", "label": "Isolated Margin Capital", "type": "number", "defaultValue": 500, "min": 1, "prefix": "{currency}" },
+    { "key": "leverage", "label": "Leverage Multiplier", "type": "slider", "defaultValue": 5, "min": 1, "max": 50, "step": 1, "suffix": "x" },
+    { "key": "entryPrice", "label": "Entry Price", "type": "number", "defaultValue": 100, "min": 0.0001, "prefix": "{currency}" },
+    { "key": "stopMovePct", "label": "Stop Loss Distance %", "type": "slider", "defaultValue": 2.5, "min": 0.2, "max": 25.0, "step": 0.1, "suffix": "%" },
+    { "key": "targetMovePct", "label": "Target Price Move %", "type": "slider", "defaultValue": 6.5, "min": 0.5, "max": 100.0, "step": 0.5, "suffix": "%" },
+    { "key": "feeBps", "label": "Round-Trip Exchange Fee %", "type": "slider", "defaultValue": 0.1, "min": 0.0, "max": 0.5, "step": 0.02, "suffix": "%" }
+  ],
+  "computedVariables": [
+    { "key": "notionalSize", "expression": "marginUsed * leverage" },
+    { "key": "fees", "expression": "notionalSize * (feeBps / 100)" },
+    { "key": "grossWin", "expression": "notionalSize * (targetMovePct / 100)" },
+    { "key": "netWin", "expression": "grossWin - fees" },
+    { "key": "lossAtStop", "expression": "(notionalSize * (stopMovePct / 100)) + fees" },
+    { "key": "netRoePct", "expression": "ifpos(marginUsed, (netWin / marginUsed) * 100, 0)" },
+    { "key": "stopMarginLossPct", "expression": "ifpos(marginUsed, (lossAtStop / marginUsed) * 100, 0)" },
+    { "key": "approxLiqDropPct", "expression": "ifpos(leverage, (90 / leverage), 90)" }
+  ],
+  "outputs": [
+    { "label": "Net Profit at Target", "expression": "netWin", "format": "currency", "decimals": 2, "highlight": true, "colorSign": true },
+    { "label": "Net Margin ROE %", "expression": "netRoePct", "format": "percent", "decimals": 1, "highlight": true, "colorSign": true },
+    { "label": "Notional Position Value", "expression": "notionalSize", "format": "currency", "decimals": 2 },
+    { "label": "Loss at Stop + Fees", "expression": "lossAtStop", "format": "currency", "decimals": 2 },
+    { "label": "Approx. Liq. Distance", "expression": "approxLiqDropPct", "format": "percent", "decimals": 2 },
+    { "label": "Round-Trip Fees", "expression": "fees", "format": "currency", "decimals": 2 }
+  ],
+  "chart": {
+    "title": "Trade Risk vs Reward Comparison",
+    "type": "breakdown",
+    "breakdownItems": [
+      { "label": "Target Net Profit", "expression": "max(netWin, 0)", "colorHex": "#00C853" },
+      { "label": "Risk at Stop", "expression": "lossAtStop", "colorHex": "#EF4444" },
+      { "label": "Fee Drag", "expression": "fees", "colorHex": "#FFAB00" }
+    ]
+  },
+  "tips": [
+    "Always keep your Stop Loss well tighter than your Approximate Liquidation Distance.",
+    "High leverage amplifies round-trip taker fees relative to your isolated margin."
+  ],
+  "disclaimer": "Educational risk math only. Exchange maintenance margin tiers differ."
+}

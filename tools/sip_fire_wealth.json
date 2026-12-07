@@ -1,0 +1,39 @@
+{
+  "id": "sip_fire_wealth",
+  "version": 1,
+  "title": "SIP & Wealth Compounder",
+  "subtitle": "Project long-term SIP + lump-sum compounding with inflation adjustment.",
+  "accentHex": "#AA00FF",
+  "inputs": [
+    { "key": "initialAmount", "label": "Starting Capital", "type": "number", "defaultValue": 50000, "min": 0, "prefix": "{currency}" },
+    { "key": "monthlySip", "label": "Monthly Investment", "type": "number", "defaultValue": 10000, "min": 0, "prefix": "{currency}" },
+    { "key": "annualReturn", "label": "Expected Annual Return", "type": "slider", "defaultValue": 12, "min": 1, "max": 30, "step": 0.5, "suffix": "%" },
+    { "key": "years", "label": "Duration (Years)", "type": "slider", "defaultValue": 10, "min": 1, "max": 35, "step": 1, "suffix": "y" },
+    { "key": "inflation", "label": "Annual Inflation %", "type": "slider", "defaultValue": 5, "min": 0, "max": 12, "step": 0.5, "suffix": "%" }
+  ],
+  "computedVariables": [
+    { "key": "r", "expression": "(annualReturn / 100) / 12" },
+    { "key": "months", "expression": "years * 12" },
+    { "key": "totalInvested", "expression": "initialAmount + (monthlySip * months)" },
+    { "key": "finalCorpus", "expression": "fv(r, months, monthlySip, initialAmount)" },
+    { "key": "wealthGain", "expression": "finalCorpus - totalInvested" },
+    { "key": "inflationAdjCorpus", "expression": "finalCorpus / pow(1 + inflation / 100, years)" },
+    { "key": "monthlySwp4Pct", "expression": "(finalCorpus * 0.04) / 12" }
+  ],
+  "outputs": [
+    { "label": "Projected Corpus", "expression": "finalCorpus", "format": "currency", "decimals": 0, "highlight": true },
+    { "label": "Inflation-Adjusted Value", "expression": "inflationAdjCorpus", "format": "currency", "decimals": 0, "highlight": true },
+    { "label": "Total Invested", "expression": "totalInvested", "format": "currency", "decimals": 0 },
+    { "label": "Estimated Wealth Gain", "expression": "wealthGain", "format": "currency", "decimals": 0, "colorSign": true },
+    { "label": "4% Safe Monthly Income", "expression": "monthlySwp4Pct", "format": "currency", "decimals": 0 }
+  ],
+  "chart": {
+    "title": "Compounding Curve (Year 1 → N)",
+    "type": "series",
+    "stepVar": "t",
+    "minStep": 1,
+    "steps": 15,
+    "seriesExpression": "fv(r, min(t, years) * 12, monthlySip, initialAmount)"
+  },
+  "disclaimer": "Projections assume constant monthly compounding. Market returns fluctuate."
+}

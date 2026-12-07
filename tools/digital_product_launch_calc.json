@@ -1,0 +1,45 @@
+{
+  "id": "digital_product_launch_calc",
+  "version": 1,
+  "title": "SaaS & Digital Product Planner",
+  "subtitle": "Project course, SaaS or digital download sales, affiliate payout, churn & 12-month MRR.",
+  "accentHex": "#EC4899",
+  "inputs": [
+    { "key": "price", "label": "Product / Plan Price", "type": "number", "defaultValue": 49, "min": 1, "prefix": "{currency}" },
+    { "key": "monthlyVisitors", "label": "Monthly Qualified Traffic", "type": "number", "defaultValue": 6000, "min": 1 },
+    { "key": "cvrPct", "label": "Checkout Conversion %", "type": "slider", "defaultValue": 2.0, "min": 0.2, "max": 12.0, "step": 0.2, "suffix": "%" },
+    { "key": "affiliatePct", "label": "Affiliate Share %", "type": "slider", "defaultValue": 20, "min": 0, "max": 60, "step": 2, "suffix": "%" },
+    { "key": "gatewayPct", "label": "Stripe / Checkout Fee %", "type": "slider", "defaultValue": 3.5, "min": 0, "max": 12, "step": 0.5, "suffix": "%" },
+    { "key": "monthlyChurnPct", "label": "Monthly Churn % (0 = 1-Time)", "type": "slider", "defaultValue": 6, "min": 0, "max": 30, "step": 1, "suffix": "%" },
+    { "key": "fixedCost", "label": "Hosting & Support Cost / Mo", "type": "number", "defaultValue": 120, "min": 0, "prefix": "{currency}" }
+  ],
+  "computedVariables": [
+    { "key": "newBuyers", "expression": "monthlyVisitors * (cvrPct / 100)" },
+    { "key": "monthlyGross", "expression": "newBuyers * price" },
+    { "key": "payoutAndFees", "expression": "monthlyGross * ((affiliatePct + gatewayPct) / 100)" },
+    { "key": "month1Net", "expression": "monthlyGross - payoutAndFees - fixedCost" },
+    { "key": "retentionRate", "expression": "1 - (monthlyChurnPct / 100)" },
+    { "key": "netFactor", "expression": "max(0, 1 - ((affiliatePct + gatewayPct) / 100))" },
+    { "key": "month12RunRate", "expression": "ifpos(monthlyChurnPct, (monthlyGross * netFactor * ((1 - (retentionRate ^ 12)) / (monthlyChurnPct / 100))) - fixedCost, (monthlyGross * netFactor) - fixedCost)" }
+  ],
+  "outputs": [
+    { "label": "Month 1 Net Founder Income", "expression": "month1Net", "format": "currency", "decimals": 2, "highlight": true, "colorSign": true },
+    { "label": "Month 12 Net Run-Rate / Mo", "expression": "month12RunRate", "format": "currency", "decimals": 2, "highlight": true },
+    { "label": "New Buyers / Month", "expression": "newBuyers", "format": "integer", "decimals": 0 },
+    { "label": "Month 1 Gross Sales", "expression": "monthlyGross", "format": "currency", "decimals": 2 },
+    { "label": "Affiliates + Fees / Mo", "expression": "payoutAndFees", "format": "currency", "decimals": 2 }
+  ],
+  "chart": {
+    "title": "12-Month Net Monthly Income Curve",
+    "type": "series",
+    "stepVar": "m",
+    "steps": 12,
+    "minStep": 1,
+    "seriesExpression": "max(0, ifpos(monthlyChurnPct, (monthlyGross * netFactor * ((1 - (retentionRate ^ m)) / (monthlyChurnPct / 100))) - fixedCost, (monthlyGross * netFactor) - fixedCost))"
+  },
+  "tips": [
+    "Reducing SaaS churn from 8% to 4% doubles customer lifetime revenue.",
+    "Add an order bump or annual plan to raise Year-1 cashflow without more traffic."
+  ],
+  "disclaimer": "Projection model for planning digital launches and subscription compounding."
+}

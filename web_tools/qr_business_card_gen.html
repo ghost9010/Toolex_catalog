@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en" data-ghost-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Offline QR & UPI Payment Studio</title>
+  <style>
+    :root {
+      --bg: #0b0e14; --surface: #131823; --surface-2: #1a2130; --border: #273145;
+      --text: #f3f6fc; --muted: #98a4b8; --accent: #00e5ff; --accent-ink: #04131a; --radius: 14px;
+    }
+    html[data-ghost-theme="light"] {
+      --bg: #f4f6fa; --surface: #ffffff; --surface-2: #edf1f7; --border: #d7dfec;
+      --text: #0f172a; --muted: #526075; --accent: #0284c7; --accent-ink: #ffffff;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 16px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.45; }
+    .wrap { max-width: 720px; margin: 0 auto; display: grid; gap: 14px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+    h1 { margin: 0; font-size: 1.15rem; font-weight: 700; }
+    .sub { margin: 4px 0 0; font-size: 0.85rem; color: var(--muted); }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    @media (max-width: 520px) { .grid-2 { grid-template-columns: 1fr; } }
+    label { display: block; font-size: 0.78rem; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+    input, select {
+      width: 100%; background: var(--surface-2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 0.9rem; outline: none;
+    }
+    .qr-frame {
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
+      background: #ffffff; color: #0f172a; border-radius: 14px; padding: 18px;
+      border: 1px solid #cbd5e1;
+    }
+    canvas { width: 240px; height: 240px; image-rendering: pixelated; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn {
+      flex: 1 1 130px; min-height: 44px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); font-weight: 600; font-size: 0.88rem; cursor: pointer; padding: 10px 12px;
+    }
+    .btn-primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Offline QR &amp; UPI Payment Studio</h1>
+      <p class="sub">Generate genuine ISO scannable UPI payment cards, portfolio links &amp; Wi-Fi QR codes offline.</p>
+    </div>
+
+    <div class="card">
+      <div>
+        <label for="qrType">QR Preset Mode</label>
+        <select id="qrType">
+          <option value="upi" selected>UPI Payment Poster</option>
+          <option value="url">Website / Portfolio / WhatsApp Link</option>
+          <option value="wifi">Guest Wi-Fi Access</option>
+        </select>
+      </div>
+
+      <div id="fieldsUpi" class="grid-2" style="margin-top:10px;">
+        <div><label for="upiId">UPI ID (VPA)</label><input id="upiId" value="merchant@okicici" /></div>
+        <div><label for="upiName">Payee Name</label><input id="upiName" value="Studio Apex" /></div>
+        <div><label for="upiAmount">Amount (Optional)</label><input id="upiAmount" type="number" min="0" step="1" placeholder="500" /></div>
+        <div><label for="upiNote">Payment Note</label><input id="upiNote" value="Invoice Payment" /></div>
+      </div>
+
+      <div id="fieldsUrl" class="hidden" style="margin-top:10px;">
+        <label for="urlInput">Target HTTPS URL / Text (max 130 bytes)</label>
+        <input id="urlInput" value="https://github.com" />
+      </div>
+
+      <div id="fieldsWifi" class="grid-2 hidden" style="margin-top:10px;">
+        <div><label for="wifiSsid">Network Name (SSID)</label><input id="wifiSsid" value="StudioGuest" /></div>
+        <div><label for="wifiPass">Password</label><input id="wifiPass" value="guest1234" /></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="qr-frame">
+        <strong id="posterTitle" style="font-size:1.05rem;">Studio Apex</strong>
+        <canvas id="qrCanvas" width="320" height="320"></canvas>
+        <span id="posterSub" style="font-size:0.82rem; color:#475569; word-break:break-all; text-align:center;"></span>
+      </div>
+      <div class="btn-row" style="margin-top:12px;">
+        <button type="button" class="btn btn-primary" id="btnExportPoster">Save Payment Card PNG</button>
+        <button type="button" class="btn" id="btnCopyPayload">Copy QR URI</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      // Compact pure-JS ISO/IEC 18004 QR Code encoder (Byte mode, Versions 1..6, ECC-L)
+      const QR = (function () {
+        const EXP = new Uint8Array(512);
+        const LOG = new Uint8Array(256);
+        let x = 1;
+        for (let i = 0; i < 255; i++) {
+          EXP[i] = x;
+          LOG[x] = i;
+          x = (x << 1) ^ (x >= 128 ? 0x11d : 0);
+        }
+        for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+
+        function mul(a, b) {
+          return a === 0 || b === 0 ? 0 : EXP[LOG[a] + LOG[b]];
+        }
+
+        function polyMul(p, q) {
+          const res = new Uint8Array(p.length + q.length - 1);
+          for (let i = 0; i < p.length; i++) {
+            for (let j = 0; j < q.length; j++) res[i + j] ^= mul(p[i], q[j]);
+          }
+          return res;
+        }
+
+        function rsGenPoly(ecLen) {
+          let g = new Uint8Array([1]);
+          for (let i = 0; i < ecLen; i++) g = polyMul(g, new Uint8Array([1, EXP[i]]));
+          return g;
+        }
+
+        function rsEncode(data, ecLen) {
+          const gen = rsGenPoly(ecLen);
+          const buf = new Uint8Array(data.length + ecLen);
+          buf.set(data);
+          for (let i = 0; i < data.length; i++) {
+            const coef = buf[i];
+            if (coef !== 0) {
+              for (let j = 0; j < gen.length; j++) buf[i + j] ^= mul(gen[j], coef);
+            }
+          }
+          return buf.slice(data.length);
+        }
+
+        // V1..V6 ECC-L tables
+        const SPECS = [
+          null,
+          { v: 1, size: 21, data: 19, blocks: 1, ec: 7, align: [] },
+          { v: 2, size: 25, data: 34, blocks: 1, ec: 10, align: [6, 18] },
+          { v: 3, size: 29, data: 55, blocks: 1, ec: 15, align: [6, 22] },
+          { v: 4, size: 33, data: 80, blocks: 1, ec: 20, align: [6, 26] },
+          { v: 5, size: 37, data: 108, blocks: 1, ec: 26, align: [6, 30] },
+          { v: 6, size: 41, data: 136, blocks: 2, ec: 18, align: [6, 34] }
+        ];
+
+        function utf8Bytes(str) {
+          return new TextEncoder().encode(str);
+        }
+
+        function buildCodewords(bytes, spec) {
+          const bits = [];
+          function pushBits(val, n) {
+            for (let i = n - 1; i >= 0; i--) bits.push((val >>> i) & 1);
+          }
+          pushBits(4, 4); // Byte mode
+          pushBits(bytes.length, 8);
+          for (let i = 0; i < bytes.length; i++) pushBits(bytes[i], 8);
+          const capBits = spec.data * 8;
+          for (let i = 0; i < 4 && bits.length < capBits; i++) bits.push(0);
+          while (bits.length % 8 !== 0) bits.push(0);
+          let padIdx = 0;
+          while (bits.length < capBits) {
+            pushBits(padIdx % 2 === 0 ? 0xec : 0x11, 8);
+            padIdx++;
+          }
+          const dataBytes = new Uint8Array(spec.data);
+          for (let i = 0; i < spec.data; i++) {
+            let b = 0;
+            for (let k = 0; k < 8; k++) b = (b << 1) | bits[i * 8 + k];
+            dataBytes[i] = b;
+          }
+          if (spec.blocks === 1) {
+            const ec = rsEncode(dataBytes, spec.ec);
+            const all = new Uint8Array(dataBytes.length + ec.length);
+            all.set(dataBytes);
+            all.set(ec, dataBytes.length);
+            return all;
+          }
+          const bLen = spec.data / spec.blocks;
+          const dBlocks = [];
+          const eBlocks = [];
+          for (let b = 0; b < spec.blocks; b++) {
+            const sl = dataBytes.slice(b * bLen, (b + 1) * bLen);
+            dBlocks.push(sl);
+            eBlocks.push(rsEncode(sl, spec.ec));
+          }
+          const out = new Uint8Array(spec.data + spec.blocks * spec.ec);
+          let ptr = 0;
+          for (let i = 0; i < bLen; i++) for (let b = 0; b < spec.blocks; b++) out[ptr++] = dBlocks[b][i];
+          for (let i = 0; i < spec.ec; i++) for (let b = 0; b < spec.blocks; b++) out[ptr++] = eBlocks[b][i];
+          return out;
+        }
+
+        function makeMatrix(spec, codewords) {
+          const n = spec.size;
+          const m = Array.from({ length: n }, () => new Int8Array(n)); // 0=unset, 1=white, 2=black
+          const res = Array.from({ length: n }, () => new Uint8Array(n));
+
+          function setMod(r, c, dark, reserved) {
+            if (r < 0 || c < 0 || r >= n || c >= n) return;
+            m[r][c] = dark ? 2 : 1;
+            if (reserved) res[r][c] = 1;
+          }
+
+          function drawFinder(topR, topC) {
+            for (let r = -1; r <= 7; r++) {
+              for (let c = -1; c <= 7; c++) {
+                const rr = topR + r, cc = topC + c;
+                if (rr < 0 || cc < 0 || rr >= n || cc >= n) continue;
+                const inOuter = r >= 0 && r <= 6 && c >= 0 && c <= 6;
+                const dark = inOuter && (r === 0 || r === 6 || c === 0 || c === 6 || (r >= 2 && r <= 4 && c >= 2 && c <= 4));
+                setMod(rr, cc, dark, true);
+              }
+            }
+          }
+
+          function drawAlign(cr, cc) {
+            for (let r = -2; r <= 2; r++) {
+              for (let c = -2; c <= 2; c++) {
+                const dark = Math.max(Math.abs(r), Math.abs(c)) !== 1;
+                setMod(cr + r, cc + c, dark, true);
+              }
+            }
+          }
+
+          drawFinder(0, 0);
+          drawFinder(0, n - 7);
+          drawFinder(n - 7, 0);
+
+          for (let i = 8; i < n - 8; i++) {
+            setMod(6, i, i % 2 === 0, true);
+            setMod(i, 6, i % 2 === 0, true);
+          }
+
+          if (spec.align.length >= 2) {
+            const cPos = spec.align[1];
+            drawAlign(cPos, cPos);
+          }
+
+          setMod(4 * spec.v + 9, 8, true, true);
+          for (let i = 0; i < 9; i++) {
+            if (i !== 6) res[8][i] = 1, res[i][8] = 1;
+          }
+          for (let i = 0; i < 8; i++) {
+            res[8][n - 1 - i] = 1;
+            res[n - 1 - i][8] = 1;
+          }
+
+          // Place bits zig-zag
+          const allBits = [];
+          for (let i = 0; i < codewords.length; i++) {
+            for (let b = 7; b >= 0; b--) allBits.push((codewords[i] >>> b) & 1);
+          }
+          let bitIdx = 0;
+          let up = true;
+          for (let col = n - 1; col >= 1; col -= 2) {
+            if (col === 6) col--;
+            for (let step = 0; step < n; step++) {
+              const r = up ? n - 1 - step : step;
+              for (let dc = 0; dc < 2; dc++) {
+                const c = col - dc;
+                if (!res[r][c]) {
+                  const bit = bitIdx < allBits.length ? allBits[bitIdx++] : 0;
+                  setMod(r, c, bit === 1, false);
+                }
+              }
+            }
+            up = !up;
+          }
+
+          // Mask pattern 0..7 with best penalty
+          function maskBit(pat, r, c) {
+            switch (pat) {
+              case 0: return (r + c) % 2 === 0;
+              case 1: return r % 2 === 0;
+              case 2: return c % 3 === 0;
+              case 3: return (r + c) % 3 === 0;
+              case 4: return (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0;
+              case 5: return ((r * c) % 2 + (r * c) % 3) === 0;
+              case 6: return (((r * c) % 2 + (r * c) % 3) % 2) === 0;
+              default: return (((r + c) % 2 + (r * c) % 3) % 2) === 0;
+            }
+          }
+
+          function writeFormat(grid, pat) {
+            // ECC-L = 01
+            const data = (1 << 3) | pat;
+            let rem = data << 10;
+            for (let i = 14; i >= 10; i--) {
+              if ((rem >>> i) & 1) rem ^= (0x537 << (i - 10));
+            }
+            const bits15 = ((data << 10) | rem) ^ 0x5412;
+            for (let i = 0; i < 6; i++) {
+              grid[i][8] = ((bits15 >>> i) & 1) ? 2 : 1;
+              grid[8][n - 1 - i] = ((bits15 >>> i) & 1) ? 2 : 1;
+            }
+            grid[7][8] = ((bits15 >>> 6) & 1) ? 2 : 1;
+            grid[8][n - 7] = ((bits15 >>> 6) & 1) ? 2 : 1;
+            grid[8][8] = ((bits15 >>> 7) & 1) ? 2 : 1;
+            grid[8][n - 8] = ((bits15 >>> 7) & 1) ? 2 : 1;
+            grid[8][7] = ((bits15 >>> 8) & 1) ? 2 : 1;
+            grid[n - 7][8] = ((bits15 >>> 8) & 1) ? 2 : 1;
+            for (let i = 9; i < 15; i++) {
+              grid[8][14 - i] = ((bits15 >>> i) & 1) ? 2 : 1;
+              grid[n - 15 + i][8] = ((bits15 >>> i) & 1) ? 2 : 1;
+            }
+          }
+
+          function score(grid) {
+            let p = 0;
+            for (let r = 0; r < n; r++) {
+              let runR = 1, runC = 1;
+              for (let c = 1; c < n; c++) {
+                runR = grid[r][c] === grid[r][c - 1] ? runR + 1 : (p += runR >= 5 ? runR - 2 : 0, 1);
+                runC = grid[c][r] === grid[c - 1][r] ? runC + 1 : (p += runC >= 5 ? runC - 2 : 0, 1);
+              }
+              if (runR >= 5) p += runR - 2;
+              if (runC >= 5) p += runC - 2;
+            }
+            return p;
+          }
+
+          let bestGrid = null;
+          let bestScore = 1e9;
+          for (let pat = 0; pat < 8; pat++) {
+            const g = m.map((row, r) => row.map((val, c) => (!res[r][c] && maskBit(pat, r, c)) ? (val === 2 ? 1 : 2) : val));
+            writeFormat(g, pat);
+            const sc = score(g);
+            if (sc < bestScore) { bestScore = sc; bestGrid = g; }
+          }
+          return { size: n, grid: bestGrid };
+        }
+
+        function encode(text) {
+          const bytes = utf8Bytes(text);
+          const spec = SPECS.find((s) => s && (s.data - 2) >= bytes.length);
+          if (!spec) throw new Error("Text exceeds 134 byte offline cap");
+          const codewords = buildCodewords(bytes, spec);
+          return makeMatrix(spec, codewords);
+        }
+
+        return { encode };
+      })();
+
+      const qrType = document.getElementById("qrType");
+      const fieldsUpi = document.getElementById("fieldsUpi");
+      const fieldsUrl = document.getElementById("fieldsUrl");
+      const fieldsWifi = document.getElementById("fieldsWifi");
+      const qrCanvas = document.getElementById("qrCanvas");
+      const posterTitle = document.getElementById("posterTitle");
+      const posterSub = document.getElementById("posterSub");
+
+      function buildPayload() {
+        const mode = qrType.value;
+        if (mode === "upi") {
+          const pa = encodeURIComponent(document.getElementById("upiId").value.trim() || "merchant@okicici");
+          const pn = encodeURIComponent(document.getElementById("upiName").value.trim() || "Merchant");
+          const am = parseFloat(document.getElementById("upiAmount").value);
+          const tn = encodeURIComponent(document.getElementById("upiNote").value.trim() || "");
+          let uri = "upi://pay?pa=" + pa + "&pn=" + pn + "&cu=INR";
+          if (Number.isFinite(am) && am > 0) uri += "&am=" + am.toFixed(2);
+          if (tn) uri += "&tn=" + tn;
+          return {
+            title: (document.getElementById("upiName").value.trim() || "UPI Payment") + (Number.isFinite(am) && am > 0 ? " • ₹" + am.toFixed(0) : ""),
+            sub: document.getElementById("upiId").value.trim(),
+            payload: uri
+          };
+        }
+        if (mode === "wifi") {
+          const s = document.getElementById("wifiSsid").value.replace(/([\\;,:"])/g, "\\$1");
+          const p = document.getElementById("wifiPass").value.replace(/([\\;,:"])/g, "\\$1");
+          return {
+            title: "Wi-Fi: " + (document.getElementById("wifiSsid").value || "Guest"),
+            sub: "Scan to join Wi-Fi",
+            payload: "WIFI:T:WPA;S:" + s + ";P:" + p + ";;"
+          };
+        }
+        const url = document.getElementById("urlInput").value.trim() || "https://github.com";
+        return { title: "Scan Link", sub: url, payload: url };
+      }
+
+      function renderQr() {
+        const mode = qrType.value;
+        fieldsUpi.classList.toggle("hidden", mode !== "upi");
+        fieldsUrl.classList.toggle("hidden", mode !== "url");
+        fieldsWifi.classList.toggle("hidden", mode !== "wifi");
+
+        const info = buildPayload();
+        posterTitle.textContent = info.title;
+        posterSub.textContent = info.sub;
+
+        const ctx = qrCanvas.getContext("2d");
+        const W = qrCanvas.width;
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, W, W);
+
+        try {
+          const qr = QR.encode(info.payload);
+          const margin = 3;
+          const total = qr.size + margin * 2;
+          const cell = Math.floor(W / total);
+          const offset = Math.floor((W - cell * qr.size) / 2);
+          ctx.fillStyle = "#0f172a";
+          for (let r = 0; r < qr.size; r++) {
+            for (let c = 0; c < qr.size; c++) {
+              if (qr.grid[r][c] === 2) {
+                ctx.fillRect(offset + c * cell, offset + r * cell, cell, cell);
+              }
+            }
+          }
+        } catch (err) {
+          posterSub.textContent = err.message;
+        }
+      }
+
+      ["qrType", "upiId", "upiName", "upiAmount", "upiNote", "urlInput", "wifiSsid", "wifiPass"].forEach((id) => {
+        document.getElementById(id).addEventListener("input", renderQr);
+        document.getElementById(id).addEventListener("change", renderQr);
+      });
+
+      document.getElementById("btnCopyPayload").addEventListener("click", () => {
+        const info = buildPayload();
+        if (window.GhostTools && typeof window.GhostTools.copyText === "function") {
+          window.GhostTools.copyText(info.payload);
+        }
+      });
+
+      document.getElementById("btnExportPoster").addEventListener("click", () => {
+        const info = buildPayload();
+        const card = document.createElement("canvas");
+        card.width = 720;
+        card.height = 880;
+        const c = card.getContext("2d");
+        c.fillStyle = "#ffffff";
+        c.fillRect(0, 0, 720, 880);
+        c.fillStyle = "#0f172a";
+        c.fillRect(0, 0, 720, 22);
+        c.font = "bold 36px sans-serif";
+        c.textAlign = "center";
+        c.fillText(info.title.slice(0, 32), 360, 96);
+        c.drawImage(qrCanvas, 110, 150, 500, 500);
+        c.fillStyle = "#475569";
+        c.font = "24px sans-serif";
+        c.fillText(info.sub.slice(0, 46), 360, 718);
+        c.font = "18px sans-serif";
+        c.fillText("Generated offline with GHOST TOOLEX", 360, 810);
+
+        const base64 = card.toDataURL("image/png").split(",")[1];
+        if (window.GhostTools && typeof window.GhostTools.saveBase64File === "function") {
+          window.GhostTools.saveBase64File("qr_card_" + Date.now() + ".png", "image/png", base64);
+        }
+      });
+
+      renderQr();
+    })();
+  </script>
+</body>
+</html>

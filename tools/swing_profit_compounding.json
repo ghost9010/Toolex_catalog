@@ -1,0 +1,43 @@
+{
+  "id": "swing_profit_compounding",
+  "version": 1,
+  "title": "Trading Expectancy & Edge",
+  "subtitle": "Calculate system expectancy per trade, breakeven win rate & 12-month equity projection.",
+  "accentHex": "#3B82F6",
+  "inputs": [
+    { "key": "startCapital", "label": "Starting Trading Capital", "type": "number", "defaultValue": 10000, "min": 10, "prefix": "{currency}" },
+    { "key": "riskPct", "label": "Risk Per Trade %", "type": "slider", "defaultValue": 1.0, "min": 0.25, "max": 5.0, "step": 0.25, "suffix": "%" },
+    { "key": "winRatePct", "label": "Historical Win Rate %", "type": "slider", "defaultValue": 48, "min": 10, "max": 90, "step": 1, "suffix": "%" },
+    { "key": "avgRewardR", "label": "Average Win Multiple (R)", "type": "slider", "defaultValue": 2.2, "min": 0.5, "max": 6.0, "step": 0.1, "suffix": "R" },
+    { "key": "tradesPerMonth", "label": "Trades Per Month", "type": "number", "defaultValue": 20, "min": 1 }
+  ],
+  "computedVariables": [
+    { "key": "winProb", "expression": "winRatePct / 100" },
+    { "key": "lossProb", "expression": "1 - winProb" },
+    { "key": "expectancyR", "expression": "(winProb * avgRewardR) - lossProb" },
+    { "key": "monthlyReturnDec", "expression": "clamp((expectancyR * (riskPct / 100) * tradesPerMonth), -0.5, 0.8)" },
+    { "key": "yearEndEquity", "expression": "startCapital * ((1 + monthlyReturnDec) ^ 12)" },
+    { "key": "breakevenWinPct", "expression": "(1 / (1 + avgRewardR)) * 100" },
+    { "key": "monthlyProjectedGain", "expression": "startCapital * monthlyReturnDec" }
+  ],
+  "outputs": [
+    { "label": "Expectancy Per Trade", "expression": "expectancyR", "format": "number", "decimals": 2, "suffix": "R", "highlight": true, "colorSign": true },
+    { "label": "12-Month Projected Equity", "expression": "yearEndEquity", "format": "currency", "decimals": 2, "highlight": true },
+    { "label": "Est. Monthly Return %", "expression": "monthlyReturnDec * 100", "format": "percent", "decimals": 1, "colorSign": true },
+    { "label": "Month 1 Expected PnL", "expression": "monthlyProjectedGain", "format": "currency", "decimals": 2, "colorSign": true },
+    { "label": "Breakeven Win Rate Needed", "expression": "breakevenWinPct", "format": "percent", "decimals": 1 }
+  ],
+  "chart": {
+    "title": "12-Month Compounding Equity Curve",
+    "type": "series",
+    "stepVar": "m",
+    "steps": 12,
+    "minStep": 1,
+    "seriesExpression": "startCapital * ((1 + monthlyReturnDec) ^ m)"
+  },
+  "tips": [
+    "Positive expectancy above +0.25R compounds reliably when position sizing stays disciplined.",
+    "A 10-loss streak at 1% risk only causes a ~9.6% drawdown — easily recoverable."
+  ],
+  "disclaimer": "Theoretical expectancy assumes independent trades and zero slippage."
+}

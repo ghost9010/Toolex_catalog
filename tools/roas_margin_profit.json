@@ -1,0 +1,94 @@
+{
+  "id": "roas_margin_profit",
+  "version": 1,
+  "title": "ROAS & Net Profit Calc",
+  "subtitle": "E-commerce ad spend, breakeven ROAS & true profit after COGS and gateway fees.",
+  "accentHex": "#00C853",
+  "inputs": [
+    {
+      "key": "sellingPrice",
+      "label": "Selling Price",
+      "type": "number",
+      "defaultValue": 1499,
+      "min": 1,
+      "prefix": "{currency}",
+      "hint": "Customer price per order"
+    },
+    {
+      "key": "cogs",
+      "label": "Product Cost + Packaging",
+      "type": "number",
+      "defaultValue": 450,
+      "min": 0,
+      "prefix": "{currency}"
+    },
+    {
+      "key": "shipping",
+      "label": "Shipping & RTO Buffer",
+      "type": "number",
+      "defaultValue": 90,
+      "min": 0,
+      "prefix": "{currency}"
+    },
+    {
+      "key": "feePct",
+      "label": "Platform / Gateway Fee",
+      "type": "slider",
+      "defaultValue": 2.5,
+      "min": 0,
+      "max": 25,
+      "step": 0.5,
+      "suffix": "%"
+    },
+    {
+      "key": "adSpend",
+      "label": "Total Ad Spend",
+      "type": "number",
+      "defaultValue": 10000,
+      "min": 0,
+      "prefix": "{currency}"
+    },
+    {
+      "key": "orders",
+      "label": "Total Orders",
+      "type": "number",
+      "defaultValue": 25,
+      "min": 1
+    }
+  ],
+  "computedVariables": [
+    { "key": "revenue", "expression": "sellingPrice * orders" },
+    { "key": "gatewayFees", "expression": "revenue * (feePct / 100)" },
+    { "key": "productCosts", "expression": "(cogs + shipping) * orders" },
+    { "key": "totalCosts", "expression": "productCosts + gatewayFees + adSpend" },
+    { "key": "netProfit", "expression": "revenue - totalCosts" },
+    { "key": "roas", "expression": "ifpos(adSpend, revenue / adSpend, 0)" },
+    { "key": "unitGrossMargin", "expression": "sellingPrice - cogs - shipping - (sellingPrice * (feePct / 100))" },
+    { "key": "breakevenRoas", "expression": "ifpos(unitGrossMargin, sellingPrice / unitGrossMargin, 0)" },
+    { "key": "netMarginPct", "expression": "ifpos(revenue, (netProfit / revenue) * 100, 0)" },
+    { "key": "cpa", "expression": "ifpos(orders, adSpend / orders, 0)" }
+  ],
+  "outputs": [
+    { "label": "Net Profit", "expression": "netProfit", "format": "currency", "decimals": 2, "highlight": true, "colorSign": true },
+    { "label": "Actual ROAS", "expression": "roas", "format": "number", "decimals": 2, "suffix": "x", "highlight": true },
+    { "label": "Total Revenue", "expression": "revenue", "format": "currency", "decimals": 2 },
+    { "label": "Breakeven ROAS", "expression": "breakevenRoas", "format": "number", "decimals": 2, "suffix": "x" },
+    { "label": "Net Margin %", "expression": "netMarginPct", "format": "percent", "decimals": 1, "colorSign": true },
+    { "label": "Cost Per Purchase (CPA)", "expression": "cpa", "format": "currency", "decimals": 2 }
+  ],
+  "chart": {
+    "title": "Revenue Allocation",
+    "type": "breakdown",
+    "breakdownItems": [
+      { "label": "COGS & Shipping", "expression": "productCosts", "colorHex": "#2979FF" },
+      { "label": "Ad Spend", "expression": "adSpend", "colorHex": "#FF6D00" },
+      { "label": "Gateway Fees", "expression": "gatewayFees", "colorHex": "#AA00FF" },
+      { "label": "Net Profit", "expression": "max(netProfit, 0)", "colorHex": "#00C853" }
+    ]
+  },
+  "tips": [
+    "Scale ads only when Actual ROAS stays comfortably above Breakeven ROAS.",
+    "Include average Return-to-Origin (RTO) cost inside Shipping for COD orders."
+  ],
+  "disclaimer": "Educational business math estimator. Actual taxes and ad auction metrics may vary."
+}

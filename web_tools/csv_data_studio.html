@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en" data-ghost-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CSV Data Studio & Cleaner</title>
+  <style>
+    :root {
+      --bg: #0b0e14; --surface: #131823; --surface-2: #1a2130; --border: #273145;
+      --text: #f3f6fc; --muted: #98a4b8; --accent: #00e5ff; --accent-ink: #04131a; --ok: #22c55e; --radius: 14px;
+    }
+    html[data-ghost-theme="light"] {
+      --bg: #f4f6fa; --surface: #ffffff; --surface-2: #edf1f7; --border: #d7dfec;
+      --text: #0f172a; --muted: #526075; --accent: #0284c7; --accent-ink: #ffffff;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 16px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.45; }
+    .wrap { max-width: 720px; margin: 0 auto; display: grid; gap: 14px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+    h1 { margin: 0; font-size: 1.15rem; font-weight: 700; }
+    .sub { margin: 4px 0 0; font-size: 0.85rem; color: var(--muted); }
+    label { display: block; font-size: 0.78rem; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+    textarea, input {
+      width: 100%; background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 12px; font-size: 0.86rem; outline: none;
+    }
+    textarea { min-height: 110px; font-family: monospace; resize: vertical; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .btn {
+      flex: 1 1 120px; min-height: 42px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); font-weight: 600; font-size: 0.84rem; cursor: pointer; padding: 9px 11px;
+    }
+    .btn-primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; margin-top: 10px; max-height: 280px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th { background: var(--surface-2); position: sticky; top: 0; font-weight: 700; }
+    .stats { margin-top: 8px; font-size: 0.82rem; color: var(--muted); font-family: monospace; white-space: pre-wrap; }
+    input[type="file"] { display: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>CSV Data Studio &amp; Cleaner</h1>
+      <p class="sub">Import or paste CSV sheets, deduplicate rows, compute numeric column totals &amp; export clean CSV/JSON offline.</p>
+    </div>
+
+    <div class="card">
+      <label for="csvInput">CSV Content</label>
+      <textarea id="csvInput">Product,Orders,Revenue,AdSpend
+Wireless Earbuds,42,3360,920
+Phone Stand,65,1625,410
+Wireless Earbuds,42,3360,920
+Smart Lamp,28,2240,680</textarea>
+      <input id="csvFile" type="file" accept=".csv,text/csv,text/plain" />
+      <div class="btn-row">
+        <button type="button" class="btn btn-primary" id="btnPickCsv">Load CSV File</button>
+        <button type="button" class="btn" id="btnDedupe">Deduplicate &amp; Trim</button>
+        <button type="button" class="btn" id="btnExportCsv">Export CSV</button>
+        <button type="button" class="btn" id="btnExportJson">Export JSON</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <input id="filterInput" placeholder="Filter table rows..." />
+      <div class="stats" id="colStats"></div>
+      <div class="table-wrap">
+        <table id="csvTable"></table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const csvInput = document.getElementById("csvInput");
+      const csvFile = document.getElementById("csvFile");
+      const filterInput = document.getElementById("filterInput");
+      const colStats = document.getElementById("colStats");
+      const csvTable = document.getElementById("csvTable");
+
+      function parseCsv(text) {
+        const rows = [];
+        let row = [];
+        let cur = "";
+        let inQuotes = false;
+        const clean = String(text || "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+        for (let i = 0; i < clean.length; i++) {
+          const ch = clean[i];
+          if (inQuotes) {
+            if (ch === '"' && clean[i + 1] === '"') { cur += '"'; i++; }
+            else if (ch === '"') inQuotes = false;
+            else cur += ch;
+          } else {
+            if (ch === '"') inQuotes = true;
+            else if (ch === ",") { row.push(cur); cur = ""; }
+            else if (ch === "\n") { row.push(cur); rows.push(row); row = []; cur = ""; }
+            else cur += ch;
+          }
+        }
+        if (cur.length > 0 || row.length > 0) { row.push(cur); rows.push(row); }
+        return rows.filter((r) => r.some((cell) => cell.trim() !== ""));
+      }
+
+      function serializeCsv(rows) {
+        return rows.map((r) => r.map((c) => {
+          const s = String(c);
+          return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+        }).join(",")).join("\n");
+      }
+
+      function analyzeAndRender() {
+        const rows = parseCsv(csvInput.value);
+        csvTable.replaceChildren();
+        if (!rows.length) {
+          colStats.textContent = "Empty CSV";
+          return;
+        }
+        const headers = rows[0];
+        const bodyAll = rows.slice(1);
+        const query = filterInput.value.trim().toLowerCase();
+        const body = query
+          ? bodyAll.filter((r) => r.some((c) => String(c).toLowerCase().includes(query)))
+          : bodyAll;
+
+        const thead = document.createElement("thead");
+        const htr = document.createElement("tr");
+        headers.forEach((h) => {
+          const th = document.createElement("th");
+          th.textContent = h;
+          htr.appendChild(th);
+        });
+        thead.appendChild(htr);
+
+        const tbody = document.createElement("tbody");
+        body.slice(0, 200).forEach((r) => {
+          const tr = document.createElement("tr");
+          headers.forEach((_, ci) => {
+            const td = document.createElement("td");
+            td.textContent = r[ci] != null ? r[ci] : "";
+            tr.appendChild(td);
+          });
+          tbody.appendChild(tr);
+        });
+        csvTable.append(thead, tbody);
+
+        const statLines = ["Rows: " + body.length + " (Total " + bodyAll.length + ") | Columns: " + headers.length];
+        headers.forEach((h, ci) => {
+          const nums = body.map((r) => parseFloat(r[ci])).filter((n) => Number.isFinite(n));
+          if (nums.length > 0 && nums.length >= Math.ceil(body.length * 0.5)) {
+            const sum = nums.reduce((a, b) => a + b, 0);
+            statLines.push("• " + h + ": Sum=" + sum.toFixed(2) + " | Avg=" + (sum / nums.length).toFixed(2) + " | Max=" + Math.max(...nums).toFixed(2));
+          }
+        });
+        colStats.textContent = statLines.join("\n");
+      }
+
+      document.getElementById("btnPickCsv").addEventListener("click", () => csvFile.click());
+      csvFile.addEventListener("change", () => {
+        const f = csvFile.files && csvFile.files[0];
+        csvFile.value = "";
+        if (!f) return;
+        const reader = new FileReader();
+        reader.onload = () => { csvInput.value = String(reader.result || ""); analyzeAndRender(); };
+        reader.readAsText(f);
+      });
+
+      document.getElementById("btnDedupe").addEventListener("click", () => {
+        const rows = parseCsv(csvInput.value).map((r) => r.map((c) => c.trim()));
+        if (!rows.length) return;
+        const seen = new Set();
+        const out = [rows[0]];
+        rows.slice(1).forEach((r) => {
+          const key = JSON.stringify(r);
+          if (!seen.has(key)) { seen.add(key); out.push(r); }
+        });
+        csvInput.value = serializeCsv(out);
+        analyzeAndRender();
+      });
+
+      document.getElementById("btnExportCsv").addEventListener("click", () => {
+        const b64 = btoa(unescape(encodeURIComponent(csvInput.value)));
+        if (window.GhostTools && typeof window.GhostTools.saveBase64File === "function") {
+          window.GhostTools.saveBase64File("cleaned_data.csv", "text/csv", b64);
+        }
+      });
+
+      document.getElementById("btnExportJson").addEventListener("click", () => {
+        const rows = parseCsv(csvInput.value);
+        if (rows.length < 2) return;
+        const headers = rows[0];
+        const jsonArr = rows.slice(1).map((r) => {
+          const obj = {};
+          headers.forEach((h, i) => { obj[h || "col_" + i] = r[i] != null ? r[i] : ""; });
+          return obj;
+        });
+        const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(jsonArr, null, 2))));
+        if (window.GhostTools && typeof window.GhostTools.saveBase64File === "function") {
+          window.GhostTools.saveBase64File("converted_data.json", "application/json", b64);
+        }
+      });
+
+      csvInput.addEventListener("input", analyzeAndRender);
+      filterInput.addEventListener("input", analyzeAndRender);
+      analyzeAndRender();
+    })();
+  </script>
+</body>
+</html>

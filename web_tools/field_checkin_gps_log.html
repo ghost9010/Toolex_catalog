@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en" data-ghost-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Field Check-In & GPS Proof Log</title>
+  <style>
+    :root {
+      --bg: #0b0e14; --surface: #131823; --surface-2: #1a2130; --border: #273145;
+      --text: #f3f6fc; --muted: #98a4b8; --accent: #00e5ff; --accent-ink: #04131a; --ok: #22c55e; --radius: 14px;
+    }
+    html[data-ghost-theme="light"] {
+      --bg: #f4f6fa; --surface: #ffffff; --surface-2: #edf1f7; --border: #d7dfec;
+      --text: #0f172a; --muted: #526075; --accent: #0284c7; --accent-ink: #ffffff;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 16px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.45; }
+    .wrap { max-width: 720px; margin: 0 auto; display: grid; gap: 14px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+    h1 { margin: 0; font-size: 1.15rem; font-weight: 700; }
+    .sub { margin: 4px 0 0; font-size: 0.85rem; color: var(--muted); }
+    label { display: block; font-size: 0.78rem; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+    input {
+      width: 100%; background: var(--surface-2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 0.9rem; outline: none;
+    }
+    .coord-box {
+      padding: 12px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border);
+      font-family: monospace; font-size: 0.86rem; margin-top: 10px;
+    }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .btn {
+      flex: 1 1 130px; min-height: 44px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); font-weight: 600; font-size: 0.88rem; cursor: pointer; padding: 10px 12px;
+    }
+    .btn-primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+    .log-item { padding: 10px 12px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); margin-top: 8px; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Field Check-In &amp; GPS Proof Log</h1>
+      <p class="sub">Record timestamped GPS coordinates for client site visits, field deliveries &amp; billable site hours offline.</p>
+      <div class="coord-box" id="liveGps">Location ready — tap Capture GPS Check-In below.</div>
+    </div>
+
+    <div class="card">
+      <label for="jobNote">Client / Delivery / Job Note</label>
+      <input id="jobNote" placeholder="e.g. Delivered Package #402 to Acme Warehouse" />
+      <div class="btn-row">
+        <button type="button" class="btn btn-primary" id="btnCheckIn">Capture GPS Check-In</button>
+        <button type="button" class="btn" id="btnExportCsv">Export CSV Log</button>
+        <button type="button" class="btn" id="btnShareLast">Share Last Proof</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <strong>Check-In History (<span id="count">0</span>)</strong>
+      <div id="logList"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = "ghost_gps_checkins_v1";
+      let logs = [];
+      const liveGps = document.getElementById("liveGps");
+      const jobNote = document.getElementById("jobNote");
+      const logList = document.getElementById("logList");
+      const count = document.getElementById("count");
+
+      function save() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(logs)); } catch (_) {}
+      }
+
+      function load() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) logs = JSON.parse(raw) || [];
+        } catch (_) {}
+      }
+
+      function render() {
+        count.textContent = String(logs.length);
+        logList.replaceChildren();
+        if (logs.length === 0) {
+          const p = document.createElement("p");
+          p.className = "sub";
+          p.textContent = "No check-ins recorded yet.";
+          logList.appendChild(p);
+          return;
+        }
+        logs.forEach((item) => {
+          const div = document.createElement("div");
+          div.className = "log-item";
+          const top = document.createElement("div");
+          top.style.fontWeight = "700";
+          top.textContent = item.note || "Site Check-In";
+          const meta = document.createElement("div");
+          meta.className = "sub";
+          meta.textContent = item.lat + ", " + item.lng + " (±" + item.acc + "m) • " + item.ts;
+          div.append(top, meta);
+          logList.appendChild(div);
+        });
+      }
+
+      document.getElementById("btnCheckIn").addEventListener("click", () => {
+        if (!navigator.geolocation) {
+          liveGps.textContent = "Geolocation API unavailable on this WebView.";
+          return;
+        }
+        liveGps.textContent = "Acquiring GPS coordinates...";
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            const lat = pos.coords.latitude.toFixed(6);
+            const lng = pos.coords.longitude.toFixed(6);
+            const acc = Math.round(pos.coords.accuracy || 0);
+            const ts = new Date().toISOString().slice(0, 19).replace("T", " ") + " UTC";
+            liveGps.textContent = "Lat: " + lat + "  |  Lng: " + lng + "  |  ±" + acc + "m";
+            logs.unshift({ lat, lng, acc, ts, note: (jobNote.value || "").trim() || "Client Check-In" });
+            jobNote.value = "";
+            save();
+            render();
+          },
+          (err) => {
+            liveGps.textContent = "GPS error: " + (err && err.message ? err.message : "Location permission required");
+          },
+          { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+        );
+      });
+
+      document.getElementById("btnExportCsv").addEventListener("click", () => {
+        if (logs.length === 0) return;
+        const lines = ["Timestamp,Latitude,Longitude,Accuracy_m,Note"];
+        logs.forEach((l) => {
+          lines.push([l.ts, l.lat, l.lng, l.acc, '"' + String(l.note).replace(/"/g, '""') + '"'].join(","));
+        });
+        const base64 = btoa(unescape(encodeURIComponent(lines.join("\n"))));
+        if (window.GhostTools && typeof window.GhostTools.saveBase64File === "function") {
+          window.GhostTools.saveBase64File("gps_proof_log.csv", "text/csv", base64);
+        }
+      });
+
+      document.getElementById("btnShareLast").addEventListener("click", () => {
+        if (logs.length === 0) return;
+        const last = logs[0];
+        const msg = "GPS Proof: " + last.note + "\nCoords: " + last.lat + ", " + last.lng + " (±" + last.acc + "m)\nTime: " + last.ts;
+        if (window.GhostTools && typeof window.GhostTools.shareText === "function") {
+          window.GhostTools.shareText("GPS Check-In Proof", msg);
+        } else if (window.GhostTools && typeof window.GhostTools.copyText === "function") {
+          window.GhostTools.copyText(msg);
+        }
+      });
+
+      load();
+      render();
+    })();
+  </script>
+</body>
+</html>

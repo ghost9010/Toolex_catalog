@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en" data-ghost-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Diff, Regex & PII Redactor Pro</title>
+  <style>
+    :root {
+      --bg: #0b0e14; --surface: #131823; --surface-2: #1a2130; --border: #273145;
+      --text: #f3f6fc; --muted: #98a4b8; --accent: #00e5ff; --accent-ink: #04131a;
+      --add-bg: rgba(34, 197, 94, 0.16); --del-bg: rgba(239, 68, 68, 0.16); --radius: 14px;
+    }
+    html[data-ghost-theme="light"] {
+      --bg: #f4f6fa; --surface: #ffffff; --surface-2: #edf1f7; --border: #d7dfec;
+      --text: #0f172a; --muted: #526075; --accent: #0284c7; --accent-ink: #ffffff;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 16px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.45; }
+    .wrap { max-width: 720px; margin: 0 auto; display: grid; gap: 14px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+    h1 { margin: 0; font-size: 1.15rem; font-weight: 700; }
+    .sub { margin: 4px 0 0; font-size: 0.85rem; color: var(--muted); }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+    .tab { border: 1px solid var(--border); background: var(--surface-2); color: var(--muted); padding: 8px 12px; border-radius: 10px; font-weight: 600; font-size: 0.82rem; cursor: pointer; }
+    .tab.active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    label { display: block; font-size: 0.78rem; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+    textarea, input {
+      width: 100%; background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 12px; font-size: 0.86rem; font-family: monospace; outline: none;
+    }
+    textarea { min-height: 100px; resize: vertical; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    @media (max-width: 520px) { .grid-2 { grid-template-columns: 1fr; } }
+    .diff-box, .out-box {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px; margin-top: 10px; font-family: monospace; font-size: 0.82rem; max-height: 260px; overflow: auto; white-space: pre-wrap; word-break: break-word;
+    }
+    .diff-line { padding: 2px 6px; border-radius: 4px; }
+    .diff-add { background: var(--add-bg); color: #4ade80; }
+    .diff-del { background: var(--del-bg); color: #f87171; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .btn {
+      flex: 1 1 120px; min-height: 42px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); font-weight: 600; font-size: 0.84rem; cursor: pointer; padding: 9px 11px;
+    }
+    .btn-primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Diff, Regex &amp; PII Redactor Pro</h1>
+      <p class="sub">Compare text/contract revisions, test live Regular Expressions &amp; redact emails/phones/API keys offline.</p>
+      <div class="tabs">
+        <button type="button" class="tab active" data-tab="diff">Line Diff</button>
+        <button type="button" class="tab" data-tab="regex">Regex Tester</button>
+        <button type="button" class="tab" data-tab="redact">PII Redactor</button>
+      </div>
+    </div>
+
+    <div class="card panel active" id="panel-diff">
+      <div class="grid-2">
+        <div>
+          <label for="diffA">Original Text</label>
+          <textarea id="diffA">Price: $900
+Payment: 50% advance
+Delivery: 10 days</textarea>
+        </div>
+        <div>
+          <label for="diffB">Modified Text</label>
+          <textarea id="diffB">Price: $1200
+Payment: 50% advance
+Delivery: 7 days
+Bonus: Analytics setup</textarea>
+        </div>
+      </div>
+      <div class="diff-box" id="diffOut"></div>
+    </div>
+
+    <div class="card panel" id="panel-regex">
+      <div class="grid-2">
+        <div><label for="rxPat">Regex Pattern</label><input id="rxPat" value="\b[\w.+-]+@[\w-]+\.[\w.-]+\b" /></div>
+        <div><label for="rxFlags">Flags</label><input id="rxFlags" value="gi" /></div>
+      </div>
+      <div style="margin-top:10px;">
+        <label for="rxSample">Test Input</label>
+        <textarea id="rxSample">Contact billing@acme.io or support@studio.dev for invoice #42.</textarea>
+      </div>
+      <div class="out-box" id="rxOut"></div>
+    </div>
+
+    <div class="card panel" id="panel-redact">
+      <label for="redIn">Paste Logs / Contracts / Chat with Sensitive Info</label>
+      <textarea id="redIn">Client Raj (+91 98765-43210, raj.sharma@company.com) sent token Bearer sk_live_51AbcDefGhiJkl12345 from IP 192.168.1.44.</textarea>
+      <div class="btn-row">
+        <button type="button" class="btn btn-primary" id="btnRedact">Redact PII &amp; Secrets</button>
+        <button type="button" class="btn" id="btnCopyRed">Copy Redacted</button>
+      </div>
+      <div class="out-box" id="redOut"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      document.querySelectorAll(".tab").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
+          document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+          btn.classList.add("active");
+          document.getElementById("panel-" + btn.dataset.tab).classList.add("active");
+        });
+      });
+
+      function computeDiff() {
+        const a = document.getElementById("diffA").value.split("\n");
+        const b = document.getElementById("diffB").value.split("\n");
+        const m = a.length, n = b.length;
+        const dp = Array.from({ length: m + 1 }, () => new Int32Array(n + 1));
+        for (let i = m - 1; i >= 0; i--) {
+          for (let j = n - 1; j >= 0; j--) {
+            dp[i][j] = a[i] === b[j] ? 1 + dp[i + 1][j + 1] : Math.max(dp[i + 1][j], dp[i][j + 1]);
+          }
+        }
+        const out = document.getElementById("diffOut");
+        out.replaceChildren();
+        let i = 0, j = 0;
+        function addLine(prefix, text, cls) {
+          const div = document.createElement("div");
+          div.className = "diff-line " + cls;
+          div.textContent = prefix + " " + text;
+          out.appendChild(div);
+        }
+        while (i < m && j < n) {
+          if (a[i] === b[j]) { addLine(" ", a[i], ""); i++; j++; }
+          else if (dp[i + 1][j] >= dp[i][j + 1]) { addLine("-", a[i], "diff-del"); i++; }
+          else { addLine("+", b[j], "diff-add"); j++; }
+        }
+        while (i < m) addLine("-", a[i++], "diff-del");
+        while (j < n) addLine("+", b[j++], "diff-add");
+      }
+      document.getElementById("diffA").addEventListener("input", computeDiff);
+      document.getElementById("diffB").addEventListener("input", computeDiff);
+      computeDiff();
+
+      function runRegex() {
+        const pat = document.getElementById("rxPat").value;
+        const flags = document.getElementById("rxFlags").value;
+        const sample = document.getElementById("rxSample").value;
+        const out = document.getElementById("rxOut");
+        if (!pat) { out.textContent = "Enter a regex pattern."; return; }
+        try {
+          const rx = new RegExp(pat, flags);
+          const matches = Array.from(sample.matchAll(flags.includes("g") ? rx : new RegExp(pat, flags + "g")));
+          out.textContent = matches.length === 0
+            ? "0 matches found."
+            : "Found " + matches.length + " match(es):\n" + matches.map((mt, k) => (k + 1) + ". [" + mt.index + "] " + mt[0]).join("\n");
+        } catch (e) {
+          out.textContent = "Regex Error: " + e.message;
+        }
+      }
+      ["rxPat", "rxFlags", "rxSample"].forEach((id) => document.getElementById(id).addEventListener("input", runRegex));
+      runRegex();
+
+      function redactPii() {
+        let txt = document.getElementById("redIn").value;
+        txt = txt.replace(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, "[EMAIL_REDACTED]");
+        txt = txt.replace(/\b(sk_live|sk_test|pk_live|ghp|AIza)[A-Za-z0-9_-]{8,}\b/g, "[KEY_REDACTED]");
+        txt = txt.replace(/(?:\+?\d{1,3}[\s-]?)?\(?\d{3,5}\)?[\s-]?\d{3,5}[\s-]?\d{3,5}/g, "[PHONE_REDACTED]");
+        txt = txt.replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, "[IP_REDACTED]");
+        document.getElementById("redOut").textContent = txt;
+      }
+      document.getElementById("btnRedact").addEventListener("click", redactPii);
+      document.getElementById("btnCopyRed").addEventListener("click", () => {
+        const out = document.getElementById("redOut").textContent;
+        if (out && window.GhostTools && typeof window.GhostTools.copyText === "function") {
+          window.GhostTools.copyText(out);
+        }
+      });
+      redactPii();
+    })();
+  </script>
+</body>
+</html>

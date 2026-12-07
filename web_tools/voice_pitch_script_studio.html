@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en" data-ghost-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Creator Teleprompter & Voice Pitch Studio</title>
+  <style>
+    :root {
+      --bg: #0b0e14; --surface: #131823; --surface-2: #1a2130; --border: #273145;
+      --text: #f3f6fc; --muted: #98a4b8; --accent: #00e5ff; --accent-ink: #04131a; --danger: #ef4444; --radius: 14px;
+    }
+    html[data-ghost-theme="light"] {
+      --bg: #f4f6fa; --surface: #ffffff; --surface-2: #edf1f7; --border: #d7dfec;
+      --text: #0f172a; --muted: #526075; --accent: #0284c7; --accent-ink: #ffffff;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 16px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+    .wrap { max-width: 720px; margin: 0 auto; display: grid; gap: 14px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+    h1 { margin: 0; font-size: 1.15rem; font-weight: 700; }
+    .sub { margin: 4px 0 0; font-size: 0.85rem; color: var(--muted); }
+    label { display: block; font-size: 0.78rem; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+    textarea, input[type="range"] { width: 100%; }
+    textarea {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 12px; font-size: 0.92rem; min-height: 110px; resize: vertical;
+    }
+    .prompter {
+      height: 170px; overflow-y: auto; background: #05070b; color: #f8fafc;
+      border-radius: 12px; border: 1px solid var(--border); padding: 16px; font-size: 1.18rem; line-height: 1.65;
+    }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .btn {
+      flex: 1 1 120px; min-height: 44px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); font-weight: 600; font-size: 0.88rem; cursor: pointer; padding: 10px 12px;
+    }
+    .btn-primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+    .btn-rec { background: var(--danger); color: #ffffff; border-color: var(--danger); }
+    .pill { display: inline-block; margin-top: 8px; font-size: 0.8rem; color: var(--muted); }
+    audio { width: 100%; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Creator Teleprompter &amp; Voice Pitch Studio</h1>
+      <p class="sub">Practice client sales pitches &amp; creator voiceovers with auto-scroll teleprompter + microphone recording.</p>
+      <span class="pill" id="recStatus">Microphone standby</span>
+    </div>
+
+    <div class="card">
+      <div class="prompter" id="prompterView"></div>
+      <div style="margin-top:10px;">
+        <label for="scrollSpeed">Scroll Speed (<span id="speedVal">2</span>x)</label>
+        <input id="scrollSpeed" type="range" min="1" max="6" value="2" />
+      </div>
+      <div class="btn-row">
+        <button type="button" class="btn" id="btnScrollToggle">Start Auto-Scroll</button>
+        <button type="button" class="btn btn-rec" id="btnRecord">Record Voice Pitch</button>
+        <button type="button" class="btn btn-primary" id="btnExportAudio" disabled>Save Audio</button>
+      </div>
+      <audio id="audioPlayer" controls class="hidden" style="display:none;"></audio>
+    </div>
+
+    <div class="card">
+      <label for="scriptInput">Your Pitch / Reel Script</label>
+      <textarea id="scriptInput">Hi [Client Name], I audited your landing page and spotted 3 quick conversion leaks costing you roughly 25% of paid ad clicks. If I record a 3-minute breakdown showing the exact fixes we can ship this week, are you open to reviewing it tomorrow?</textarea>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const scriptInput = document.getElementById("scriptInput");
+      const prompterView = document.getElementById("prompterView");
+      const scrollSpeed = document.getElementById("scrollSpeed");
+      const speedVal = document.getElementById("speedVal");
+      const recStatus = document.getElementById("recStatus");
+      const btnScrollToggle = document.getElementById("btnScrollToggle");
+      const btnRecord = document.getElementById("btnRecord");
+      const btnExportAudio = document.getElementById("btnExportAudio");
+      const audioPlayer = document.getElementById("audioPlayer");
+
+      let scrollTimer = null;
+      let recorder = null;
+      let micStream = null;
+      let chunks = [];
+      let recordedBlob = null;
+      let recordedMime = "audio/webm";
+
+      function syncScript() {
+        prompterView.textContent = scriptInput.value || "";
+      }
+
+      scriptInput.addEventListener("input", syncScript);
+      scrollSpeed.addEventListener("input", () => { speedVal.textContent = scrollSpeed.value; });
+
+      btnScrollToggle.addEventListener("click", () => {
+        if (scrollTimer) {
+          clearInterval(scrollTimer);
+          scrollTimer = null;
+          btnScrollToggle.textContent = "Start Auto-Scroll";
+        } else {
+          prompterView.scrollTop = 0;
+          scrollTimer = setInterval(() => {
+            prompterView.scrollTop += Number(scrollSpeed.value) * 0.8;
+          }, 35);
+          btnScrollToggle.textContent = "Pause Scroll";
+        }
+      });
+
+      function stopMic() {
+        if (micStream) {
+          micStream.getTracks().forEach((t) => t.stop());
+          micStream = null;
+        }
+      }
+
+      btnRecord.addEventListener("click", async () => {
+        if (recorder && recorder.state === "recording") {
+          recorder.stop();
+          btnRecord.textContent = "Record Voice Pitch";
+          return;
+        }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === "undefined") {
+          recStatus.textContent = "Audio MediaRecorder unsupported on this WebView";
+          return;
+        }
+        try {
+          recStatus.textContent = "Requesting microphone access...";
+          micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          chunks = [];
+          recordedMime = MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "";
+          recorder = recordedMime ? new MediaRecorder(micStream, { mimeType: recordedMime }) : new MediaRecorder(micStream);
+          recorder.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
+          recorder.onstop = () => {
+            stopMic();
+            const mime = recorder.mimeType || "audio/webm";
+            recordedMime = mime;
+            recordedBlob = new Blob(chunks, { type: mime });
+            audioPlayer.src = URL.createObjectURL(recordedBlob);
+            audioPlayer.style.display = "block";
+            btnExportAudio.disabled = false;
+            recStatus.textContent = "Recording ready (" + Math.max(1, Math.round(recordedBlob.size / 1024)) + " KB)";
+          };
+          recorder.start();
+          recStatus.textContent = "Recording live voice pitch...";
+          btnRecord.textContent = "Stop Recording";
+        } catch (err) {
+          stopMic();
+          recStatus.textContent = "Mic denied or error: " + (err && err.message ? err.message : "permission required");
+        }
+      });
+
+      btnExportAudio.addEventListener("click", () => {
+        if (!recordedBlob) return;
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const dataUrl = String(reader.result || "");
+          const base64 = dataUrl.split(",")[1];
+          if (!base64) return;
+          if (window.GhostTools && typeof window.GhostTools.saveBase64File === "function") {
+            window.GhostTools.saveBase64File("voice_pitch_" + Date.now() + ".webm", recordedMime || "audio/webm", base64);
+          }
+        };
+        reader.readAsDataURL(recordedBlob);
+      });
+
+      syncScript();
+      window.addEventListener("beforeunload", stopMic);
+    })();
+  </script>
+</body>
+</html>

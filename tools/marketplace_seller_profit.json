@@ -1,0 +1,48 @@
+{
+  "id": "marketplace_seller_profit",
+  "version": 1,
+  "title": "Marketplace Seller Profit",
+  "subtitle": "Calculate Amazon, Flipkart, Meesho or Shopify bank settlement, fees GST & true unit ROI.",
+  "accentHex": "#00C853",
+  "inputs": [
+    { "key": "sellingPrice", "label": "Listing Selling Price", "type": "number", "defaultValue": 999, "min": 1, "prefix": "{currency}" },
+    { "key": "cogs", "label": "Product Cost + Packaging", "type": "number", "defaultValue": 380, "min": 0, "prefix": "{currency}" },
+    { "key": "referralPct", "label": "Marketplace Commission %", "type": "slider", "defaultValue": 15, "min": 0, "max": 40, "step": 0.5, "suffix": "%" },
+    { "key": "closingFee", "label": "Closing / Fixed Fee", "type": "number", "defaultValue": 25, "min": 0, "prefix": "{currency}" },
+    { "key": "shippingFee", "label": "Forward + Avg Return Shipping", "type": "number", "defaultValue": 85, "min": 0, "prefix": "{currency}" },
+    { "key": "feeGstPct", "label": "GST / Tax on Platform Fees %", "type": "slider", "defaultValue": 18, "min": 0, "max": 30, "step": 1, "suffix": "%" },
+    { "key": "rtoReturnPct", "label": "Return / RTO Buffer %", "type": "slider", "defaultValue": 8, "min": 0, "max": 50, "step": 1, "suffix": "%" }
+  ],
+  "computedVariables": [
+    { "key": "commissionAmt", "expression": "sellingPrice * (referralPct / 100)" },
+    { "key": "baseFees", "expression": "commissionAmt + closingFee + shippingFee" },
+    { "key": "gstOnFees", "expression": "baseFees * (feeGstPct / 100)" },
+    { "key": "returnLossBuffer", "expression": "(shippingFee + closingFee) * (rtoReturnPct / 100)" },
+    { "key": "totalPlatformCut", "expression": "baseFees + gstOnFees + returnLossBuffer" },
+    { "key": "bankSettlement", "expression": "sellingPrice - totalPlatformCut" },
+    { "key": "netProfit", "expression": "bankSettlement - cogs" },
+    { "key": "roiPct", "expression": "ifpos(cogs, (netProfit / cogs) * 100, 0)" },
+    { "key": "netMarginPct", "expression": "ifpos(sellingPrice, (netProfit / sellingPrice) * 100, 0)" }
+  ],
+  "outputs": [
+    { "label": "Net Profit Per Order", "expression": "netProfit", "format": "currency", "decimals": 2, "highlight": true, "colorSign": true },
+    { "label": "Bank Settlement", "expression": "bankSettlement", "format": "currency", "decimals": 2, "highlight": true },
+    { "label": "Net Margin %", "expression": "netMarginPct", "format": "percent", "decimals": 1, "colorSign": true },
+    { "label": "ROI on Product Cost", "expression": "roiPct", "format": "percent", "decimals": 1, "colorSign": true },
+    { "label": "Platform Fees + GST", "expression": "totalPlatformCut", "format": "currency", "decimals": 2 }
+  ],
+  "chart": {
+    "title": "Per-Order Payout Split",
+    "type": "breakdown",
+    "breakdownItems": [
+      { "label": "Product COGS", "expression": "cogs", "colorHex": "#2979FF" },
+      { "label": "Marketplace & Shipping", "expression": "totalPlatformCut", "colorHex": "#FF6D00" },
+      { "label": "Net Profit", "expression": "max(netProfit, 0)", "colorHex": "#00C853" }
+    ]
+  },
+  "tips": [
+    "Keep ROI on inventory above 35% to absorb sudden ad CPC spikes or seasonal returns.",
+    "Track 0% commission vs high-ad marketplaces separately before scaling SKUs."
+  ],
+  "disclaimer": "Settlement estimate excludes income tax and ad spend unless included."
+}

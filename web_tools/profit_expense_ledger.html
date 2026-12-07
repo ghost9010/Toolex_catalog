@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en" data-ghost-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Business Profit & Expense Ledger</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --surface: #131823;
+      --surface-2: #1a2130;
+      --border: #273145;
+      --text: #f3f6fc;
+      --muted: #98a4b8;
+      --accent: #00e5ff;
+      --accent-ink: #04131a;
+      --ok: #22c55e;
+      --danger: #ef4444;
+      --radius: 14px;
+    }
+    html[data-ghost-theme="light"] {
+      --bg: #f4f6fa;
+      --surface: #ffffff;
+      --surface-2: #edf1f7;
+      --border: #d7dfec;
+      --text: #0f172a;
+      --muted: #526075;
+      --accent: #0284c7;
+      --accent-ink: #ffffff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    .wrap { max-width: 720px; margin: 0 auto; display: grid; gap: 14px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+    h1 { margin: 0; font-size: 1.15rem; font-weight: 700; }
+    .sub { margin: 4px 0 0; font-size: 0.85rem; color: var(--muted); }
+    .kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    @media (max-width: 520px) { .kpis { grid-template-columns: 1fr; } }
+    .kpi { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+    .kpi-label { font-size: 0.76rem; color: var(--muted); font-weight: 600; }
+    .kpi-val { font-size: 1.18rem; font-weight: 800; margin-top: 4px; }
+    .pos { color: var(--ok); }
+    .neg { color: var(--danger); }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    @media (max-width: 520px) { .grid-2 { grid-template-columns: 1fr; } }
+    label { display: block; font-size: 0.78rem; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+    input, select {
+      width: 100%; background: var(--surface-2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 0.9rem; outline: none;
+    }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn {
+      flex: 1 1 120px; min-height: 44px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); font-weight: 600; font-size: 0.88rem; cursor: pointer; padding: 10px 12px;
+    }
+    .btn-primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+    .btn-del { flex: 0 0 auto; min-height: 34px; padding: 6px 10px; color: var(--danger); border-color: rgba(239,68,68,0.35); }
+    .entry {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      padding: 10px 12px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); margin-top: 8px;
+    }
+    .entry-meta { font-size: 0.76rem; color: var(--muted); }
+    .toast {
+      position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+      background: #0f172a; color: #fff; padding: 9px 14px; border-radius: 999px; font-size: 0.82rem;
+      border: 1px solid var(--accent); opacity: 0; pointer-events: none; transition: opacity 0.18s;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Business Profit &amp; Expense Ledger</h1>
+      <p class="sub">Track client revenue, ad spend, payouts &amp; monthly net cashflow completely offline with CSV export.</p>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi"><div class="kpi-label">Total Income</div><div class="kpi-val pos" id="kpiIn">$0.00</div></div>
+      <div class="kpi"><div class="kpi-label">Total Expenses</div><div class="kpi-val neg" id="kpiOut">$0.00</div></div>
+      <div class="kpi"><div class="kpi-label">Net Profit</div><div class="kpi-val" id="kpiNet">$0.00</div></div>
+    </div>
+
+    <div class="card">
+      <div class="grid-2">
+        <div>
+          <label for="entryType">Type</label>
+          <select id="entryType">
+            <option value="income">Income (+)</option>
+            <option value="expense">Expense (-)</option>
+          </select>
+        </div>
+        <div>
+          <label for="currency">Currency</label>
+          <select id="currency">
+            <option value="$" selected>USD ($)</option>
+            <option value="₹">INR (₹)</option>
+            <option value="€">EUR (€)</option>
+            <option value="£">GBP (£)</option>
+            <option value="¥">JPY (¥)</option>
+            <option value="AED ">AED</option>
+          </select>
+        </div>
+        <div>
+          <label for="entryCategory">Category</label>
+          <select id="entryCategory">
+            <option value="Client Retainer">Client Retainer</option>
+            <option value="Store / E-Com Sales">Store / E-Com Sales</option>
+            <option value="Affiliate / Creator">Affiliate / Creator</option>
+            <option value="Ad Spend">Ad Spend</option>
+            <option value="Inventory / COGS">Inventory / COGS</option>
+            <option value="Software &amp; Ops">Software &amp; Ops</option>
+          </select>
+        </div>
+        <div>
+          <label for="entryAmount">Amount</label>
+          <input id="entryAmount" type="number" min="0" step="0.01" placeholder="250.00" />
+        </div>
+      </div>
+      <div style="margin-top: 10px;">
+        <label for="entryNote">Note / Client / Order Ref</label>
+        <input id="entryNote" placeholder="e.g. Meta Ads Day 3 or Retainer Milestone" />
+      </div>
+      <div class="btn-row" style="margin-top: 12px;">
+        <button type="button" class="btn btn-primary" id="btnAdd">Add Entry</button>
+        <button type="button" class="btn" id="btnExportCsv">Export CSV</button>
+        <button type="button" class="btn" id="btnShareSummary">Share P&amp;L</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <strong>Transactions (<span id="txCount">0</span>)</strong>
+        <button type="button" class="btn btn-del" id="btnClearAll">Clear All</button>
+      </div>
+      <div id="txList"></div>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = "ghost_profit_ledger_v1";
+      let entries = [];
+      let currency = "$";
+      let hasLocalCurrency = false;
+
+      const els = {
+        kpiIn: document.getElementById("kpiIn"),
+        kpiOut: document.getElementById("kpiOut"),
+        kpiNet: document.getElementById("kpiNet"),
+        entryType: document.getElementById("entryType"),
+        currency: document.getElementById("currency"),
+        entryCategory: document.getElementById("entryCategory"),
+        entryAmount: document.getElementById("entryAmount"),
+        entryNote: document.getElementById("entryNote"),
+        txList: document.getElementById("txList"),
+        txCount: document.getElementById("txCount"),
+        toast: document.getElementById("toast")
+      };
+
+      function showToast(msg) {
+        els.toast.textContent = msg;
+        els.toast.classList.add("show");
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => els.toast.classList.remove("show"), 2000);
+      }
+
+      function save() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({ currency, entries }));
+        } catch (_) {}
+      }
+
+      function load() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const data = JSON.parse(raw);
+          if (data.currency) {
+            currency = data.currency;
+            els.currency.value = currency;
+            hasLocalCurrency = true;
+          }
+          if (Array.isArray(data.entries)) entries = data.entries;
+        } catch (_) {}
+      }
+
+      function fmt(val) {
+        return currency + Math.abs(val).toFixed(2);
+      }
+
+      function render() {
+        let totalIn = 0;
+        let totalOut = 0;
+        entries.forEach((e) => {
+          if (e.type === "income") totalIn += e.amount;
+          else totalOut += e.amount;
+        });
+        const net = totalIn - totalOut;
+        els.kpiIn.textContent = fmt(totalIn);
+        els.kpiOut.textContent = fmt(totalOut);
+        els.kpiNet.textContent = (net < 0 ? "-" : "") + fmt(net);
+        els.kpiNet.className = "kpi-val " + (net >= 0 ? "pos" : "neg");
+        els.txCount.textContent = String(entries.length);
+
+        els.txList.replaceChildren();
+        if (entries.length === 0) {
+          const empty = document.createElement("p");
+          empty.className = "sub";
+          empty.textContent = "No entries recorded yet. Add your first sale, payout or ad spend above.";
+          els.txList.appendChild(empty);
+          return;
+        }
+
+        entries.forEach((e, idx) => {
+          const row = document.createElement("div");
+          row.className = "entry";
+
+          const left = document.createElement("div");
+          const title = document.createElement("div");
+          title.style.fontWeight = "600";
+          title.textContent = (e.note || e.category) + " • " + e.category;
+          const meta = document.createElement("div");
+          meta.className = "entry-meta";
+          meta.textContent = e.date;
+          left.append(title, meta);
+
+          const right = document.createElement("div");
+          right.style.display = "flex";
+          right.style.alignItems = "center";
+          right.style.gap = "8px";
+          const amt = document.createElement("strong");
+          amt.className = e.type === "income" ? "pos" : "neg";
+          amt.textContent = (e.type === "income" ? "+" : "-") + fmt(e.amount);
+
+          const del = document.createElement("button");
+          del.type = "button";
+          del.className = "btn btn-del";
+          del.textContent = "X";
+          del.addEventListener("click", () => {
+            entries.splice(idx, 1);
+            save();
+            render();
+          });
+
+          right.append(amt, del);
+          row.append(left, right);
+          els.txList.appendChild(row);
+        });
+      }
+
+      document.getElementById("btnAdd").addEventListener("click", () => {
+        const amt = parseFloat(els.entryAmount.value);
+        if (!Number.isFinite(amt) || amt <= 0) {
+          showToast("Enter a valid positive amount");
+          return;
+        }
+        entries.unshift({
+          type: els.entryType.value,
+          category: els.entryCategory.value,
+          amount: amt,
+          note: (els.entryNote.value || "").trim(),
+          date: new Date().toISOString().slice(0, 16).replace("T", " ")
+        });
+        els.entryAmount.value = "";
+        els.entryNote.value = "";
+        save();
+        render();
+        showToast("Entry logged");
+      });
+
+      els.currency.addEventListener("change", () => {
+        currency = els.currency.value;
+        hasLocalCurrency = true;
+        save();
+        render();
+      });
+
+      function applyAppCurrency(symbol) {
+        if (!symbol || hasLocalCurrency) return;
+        const opt = Array.from(els.currency.options).find((o) => o.value === symbol);
+        if (opt) {
+          currency = opt.value;
+          els.currency.value = currency;
+          render();
+        }
+      }
+
+      window.addEventListener("ghost-theme-change", (ev) => {
+        if (ev && ev.detail && ev.detail.currencySymbol) {
+          applyAppCurrency(ev.detail.currencySymbol);
+        }
+      });
+
+      document.getElementById("btnClearAll").addEventListener("click", () => {
+        entries = [];
+        save();
+        render();
+        showToast("Ledger cleared");
+      });
+
+      function buildCsv() {
+        const header = "Date,Type,Category,Note,Amount (" + currency + ")";
+        const rows = entries.map((e) => {
+          const safeNote = '"' + String(e.note || "").replace(/"/g, '""') + '"';
+          const signed = (e.type === "income" ? "" : "-") + e.amount.toFixed(2);
+          return [e.date, e.type, '"' + e.category + '"', safeNote, signed].join(",");
+        });
+        return [header, ...rows].join("\n");
+      }
+
+      document.getElementById("btnExportCsv").addEventListener("click", () => {
+        if (entries.length === 0) {
+          showToast("Add entries before exporting CSV");
+          return;
+        }
+        const csv = buildCsv();
+        const base64 = btoa(unescape(encodeURIComponent(csv)));
+        const fileName = "business_ledger_" + new Date().toISOString().slice(0, 10) + ".csv";
+        if (window.GhostTools && typeof window.GhostTools.saveBase64File === "function") {
+          window.GhostTools.saveBase64File(fileName, "text/csv", base64);
+          showToast("Exported " + fileName);
+        } else {
+          showToast("CSV ready (" + entries.length + " rows)");
+        }
+      });
+
+      document.getElementById("btnShareSummary").addEventListener("click", () => {
+        let totalIn = 0;
+        let totalOut = 0;
+        entries.forEach((e) => { if (e.type === "income") totalIn += e.amount; else totalOut += e.amount; });
+        const summary = [
+          "Business Cashflow Summary (" + entries.length + " transactions)",
+          "Income: " + fmt(totalIn),
+          "Expenses: " + fmt(totalOut),
+          "Net Profit: " + ((totalIn - totalOut) < 0 ? "-" : "") + fmt(totalIn - totalOut)
+        ].join("\n");
+        if (window.GhostTools && typeof window.GhostTools.shareText === "function") {
+          window.GhostTools.shareText("Profit & Expense Summary", summary);
+        } else if (window.GhostTools && typeof window.GhostTools.copyText === "function") {
+          window.GhostTools.copyText(summary);
+        }
+      });
+
+      load();
+      if (window.__GHOST_THEME__ && window.__GHOST_THEME__.currencySymbol) {
+        applyAppCurrency(window.__GHOST_THEME__.currencySymbol);
+      }
+      render();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+{
+  "id": "trading_position_sizer",
+  "version": 1,
+  "title": "Trading Position Sizer",
+  "subtitle": "Protect capital with exact position size, risk-to-reward ratio & liquidation buffer.",
+  "accentHex": "#2979FF",
+  "inputs": [
+    { "key": "capital", "label": "Account Capital", "type": "number", "defaultValue": 100000, "min": 1, "prefix": "{currency}" },
+    { "key": "riskPct", "label": "Max Risk Per Trade", "type": "slider", "defaultValue": 1.0, "min": 0.25, "max": 5.0, "step": 0.25, "suffix": "%" },
+    { "key": "entry", "label": "Entry Price", "type": "number", "defaultValue": 500, "min": 0.0001, "prefix": "{currency}" },
+    { "key": "stopLoss", "label": "Stop Loss Price", "type": "number", "defaultValue": 485, "min": 0.0001, "prefix": "{currency}" },
+    { "key": "target", "label": "Target Price", "type": "number", "defaultValue": 545, "min": 0.0001, "prefix": "{currency}" },
+    { "key": "feePct", "label": "Round-trip Fee %", "type": "number", "defaultValue": 0.1, "min": 0, "suffix": "%" }
+  ],
+  "computedVariables": [
+    { "key": "riskCapital", "expression": "capital * (riskPct / 100)" },
+    { "key": "slDist", "expression": "max(abs(entry - stopLoss), 0.0001)" },
+    { "key": "targetDist", "expression": "abs(target - entry)" },
+    { "key": "units", "expression": "riskCapital / slDist" },
+    { "key": "positionNotional", "expression": "units * entry" },
+    { "key": "feesEstimate", "expression": "positionNotional * (feePct / 100)" },
+    { "key": "grossProfit", "expression": "units * targetDist" },
+    { "key": "netProfit", "expression": "grossProfit - feesEstimate" },
+    { "key": "rrRatio", "expression": "targetDist / slDist" },
+    { "key": "slPct", "expression": "(slDist / max(entry, 0.0001)) * 100" }
+  ],
+  "outputs": [
+    { "label": "Recommended Units / Qty", "expression": "units", "format": "number", "decimals": 2, "highlight": true },
+    { "label": "Risk : Reward", "expression": "rrRatio", "format": "number", "decimals": 2, "suffix": "R", "highlight": true },
+    { "label": "Max Capital at Risk", "expression": "riskCapital", "format": "currency", "decimals": 2 },
+    { "label": "Position Value", "expression": "positionNotional", "format": "currency", "decimals": 2 },
+    { "label": "Stop Loss Distance", "expression": "slPct", "format": "percent", "decimals": 2 },
+    { "label": "Projected Net Profit", "expression": "netProfit", "format": "currency", "decimals": 2, "colorSign": true }
+  ],
+  "tips": [
+    "Consistent 1% max risk per trade helps survive 10+ consecutive losses.",
+    "Aim for at least 2.0R setup so even a 40% win rate stays profitable."
+  ],
+  "disclaimer": "For risk-management calculations only. Not financial or investment advice."
+}

@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en" data-ghost-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>All-in-One Business & Dev Quick Suite</title>
+  <style>
+    :root {
+      --bg: #0b0e14; --surface: #131823; --surface-2: #1a2130; --border: #273145;
+      --text: #f3f6fc; --muted: #98a4b8; --accent: #00e5ff; --accent-ink: #04131a; --ok: #22c55e; --err: #ef4444; --radius: 14px;
+    }
+    html[data-ghost-theme="light"] {
+      --bg: #f4f6fa; --surface: #ffffff; --surface-2: #edf1f7; --border: #d7dfec;
+      --text: #0f172a; --muted: #526075; --accent: #0284c7; --accent-ink: #ffffff;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 16px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.45; }
+    .wrap { max-width: 720px; margin: 0 auto; display: grid; gap: 14px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+    h1 { margin: 0; font-size: 1.15rem; font-weight: 700; }
+    .sub { margin: 4px 0 0; font-size: 0.85rem; color: var(--muted); }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+    .tab {
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--muted);
+      padding: 8px 12px; border-radius: 10px; font-weight: 600; font-size: 0.82rem; cursor: pointer;
+    }
+    .tab.active { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    @media (max-width: 520px) { .grid-2 { grid-template-columns: 1fr; } }
+    label { display: block; font-size: 0.78rem; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+    input, textarea, select {
+      width: 100%; background: var(--surface-2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 0.9rem; outline: none;
+    }
+    textarea { min-height: 110px; font-family: monospace; resize: vertical; }
+    .out-box {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px; margin-top: 10px; font-family: monospace; font-size: 0.86rem; white-space: pre-wrap; word-break: break-all;
+    }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .btn {
+      flex: 1 1 120px; min-height: 42px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); font-weight: 600; font-size: 0.86rem; cursor: pointer; padding: 9px 12px;
+    }
+    .btn-primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>All-in-One Business &amp; Dev Quick Suite</h1>
+      <p class="sub">Instant CSPRNG passwords/API keys, Discount &amp; Profit Math, JSON Validator &amp; Base64/JWT Inspector offline.</p>
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab active" data-tab="pct">Discount &amp; Profit</button>
+        <button type="button" class="tab" data-tab="pass">Password &amp; Key</button>
+        <button type="button" class="tab" data-tab="json">JSON Check</button>
+        <button type="button" class="tab" data-tab="codec">Base64 / JWT</button>
+      </div>
+    </div>
+
+    <div class="card panel active" id="panel-pct">
+      <div class="grid-2">
+        <div><label for="pBase">Base Price</label><input id="pBase" type="number" value="1000" /></div>
+        <div><label for="pDisc">Discount %</label><input id="pDisc" type="number" value="15" /></div>
+        <div><label for="pCost">Unit Cost</label><input id="pCost" type="number" value="550" /></div>
+        <div><label for="pTax">Tax %</label><input id="pTax" type="number" value="18" /></div>
+      </div>
+      <div class="out-box" id="pctResult"></div>
+    </div>
+
+    <div class="card panel" id="panel-pass">
+      <div class="grid-2">
+        <div><label for="pwLen">Length (8-64)</label><input id="pwLen" type="number" min="8" max="64" value="20" /></div>
+        <div>
+          <label for="pwMode">Charset Mode</label>
+          <select id="pwMode">
+            <option value="full" selected>Alphanumeric + Symbols</option>
+            <option value="alnum">Letters + Digits Only</option>
+            <option value="hex">API Hex Token (0-9a-f)</option>
+          </select>
+        </div>
+      </div>
+      <div class="out-box" id="pwOut">Tap Generate</div>
+      <div class="btn-row">
+        <button type="button" class="btn btn-primary" id="btnGenPw">Generate CSPRNG Secret</button>
+        <button type="button" class="btn" id="btnCopyPw">Copy Secret</button>
+      </div>
+    </div>
+
+    <div class="card panel" id="panel-json">
+      <label for="jsonIn">Paste JSON Payload</label>
+      <textarea id="jsonIn">{"catalog":"GHOST_TOOLEX","mode":"online","verified":true,"tools":14}</textarea>
+      <div class="btn-row">
+        <button type="button" class="btn btn-primary" id="btnFormatJson">Format &amp; Validate</button>
+        <button type="button" class="btn" id="btnMinifyJson">Minify</button>
+        <button type="button" class="btn" id="btnCopyJson">Copy Output</button>
+      </div>
+      <div class="out-box" id="jsonStatus">Ready</div>
+    </div>
+
+    <div class="card panel" id="panel-codec">
+      <label for="codecIn">Text / Base64 / JWT Token</label>
+      <textarea id="codecIn" placeholder="Paste text, Base64 or eyJ... JWT"></textarea>
+      <div class="btn-row">
+        <button type="button" class="btn btn-primary" id="btnB64Enc">Base64 Encode</button>
+        <button type="button" class="btn" id="btnB64Dec">Base64 Decode</button>
+        <button type="button" class="btn" id="btnJwtInspect">Decode JWT Claims</button>
+      </div>
+      <div class="out-box" id="codecOut">Result appears here</div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      function copyText(txt) {
+        if (!txt) return;
+        if (window.GhostTools && typeof window.GhostTools.copyText === "function") {
+          window.GhostTools.copyText(txt);
+        } else if (navigator.clipboard) {
+          navigator.clipboard.writeText(txt).catch(() => {});
+        }
+      }
+
+      document.querySelectorAll(".tab").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
+          document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+          btn.classList.add("active");
+          document.getElementById("panel-" + btn.dataset.tab).classList.add("active");
+        });
+      });
+
+      const pctIds = ["pBase", "pDisc", "pCost", "pTax"];
+      function updatePct() {
+        const base = parseFloat(document.getElementById("pBase").value) || 0;
+        const disc = parseFloat(document.getElementById("pDisc").value) || 0;
+        const cost = parseFloat(document.getElementById("pCost").value) || 0;
+        const tax = parseFloat(document.getElementById("pTax").value) || 0;
+        const afterDisc = base * (1 - disc / 100);
+        const taxAmt = afterDisc * (tax / 100);
+        const gross = afterDisc + taxAmt;
+        const profit = afterDisc - cost;
+        const margin = afterDisc > 0 ? (profit / afterDisc) * 100 : 0;
+        const markup = cost > 0 ? (profit / cost) * 100 : 0;
+        document.getElementById("pctResult").textContent = [
+          "Discounted Ex-Tax: " + afterDisc.toFixed(2),
+          "Tax (" + tax + "%):     " + taxAmt.toFixed(2),
+          "Customer Total:    " + gross.toFixed(2),
+          "Net Profit:        " + profit.toFixed(2),
+          "Profit Margin:     " + margin.toFixed(2) + "%",
+          "Markup on Cost:    " + markup.toFixed(2) + "%"
+        ].join("\n");
+      }
+      pctIds.forEach((id) => document.getElementById(id).addEventListener("input", updatePct));
+      updatePct();
+
+      function genPassword() {
+        const len = Math.max(8, Math.min(64, parseInt(document.getElementById("pwLen").value, 10) || 20));
+        const mode = document.getElementById("pwMode").value;
+        const sets = {
+          full: "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*_-+=",
+          alnum: "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789",
+          hex: "0123456789abcdef"
+        };
+        const pool = sets[mode] || sets.full;
+        const rnd = new Uint32Array(len);
+        crypto.getRandomValues(rnd);
+        let res = "";
+        for (let i = 0; i < len; i++) res += pool[rnd[i] % pool.length];
+        document.getElementById("pwOut").textContent = res;
+      }
+      document.getElementById("btnGenPw").addEventListener("click", genPassword);
+      document.getElementById("btnCopyPw").addEventListener("click", () => copyText(document.getElementById("pwOut").textContent));
+      genPassword();
+
+      document.getElementById("btnFormatJson").addEventListener("click", () => {
+        try {
+          const obj = JSON.parse(document.getElementById("jsonIn").value);
+          document.getElementById("jsonIn").value = JSON.stringify(obj, null, 2);
+          document.getElementById("jsonStatus").textContent = "Valid JSON (" + document.getElementById("jsonIn").value.length + " chars)";
+        } catch (e) {
+          document.getElementById("jsonStatus").textContent = "Syntax Error: " + e.message;
+        }
+      });
+      document.getElementById("btnMinifyJson").addEventListener("click", () => {
+        try {
+          const obj = JSON.parse(document.getElementById("jsonIn").value);
+          document.getElementById("jsonIn").value = JSON.stringify(obj);
+          document.getElementById("jsonStatus").textContent = "Minified (" + document.getElementById("jsonIn").value.length + " chars)";
+        } catch (e) {
+          document.getElementById("jsonStatus").textContent = "Syntax Error: " + e.message;
+        }
+      });
+      document.getElementById("btnCopyJson").addEventListener("click", () => copyText(document.getElementById("jsonIn").value));
+
+      function decodeB64Url(str) {
+        const norm = str.replace(/-/g, "+").replace(/_/g, "/");
+        return decodeURIComponent(escape(atob(norm)));
+      }
+      document.getElementById("btnB64Enc").addEventListener("click", () => {
+        try {
+          document.getElementById("codecOut").textContent = btoa(unescape(encodeURIComponent(document.getElementById("codecIn").value)));
+        } catch (e) { document.getElementById("codecOut").textContent = e.message; }
+      });
+      document.getElementById("btnB64Dec").addEventListener("click", () => {
+        try {
+          document.getElementById("codecOut").textContent = decodeB64Url(document.getElementById("codecIn").value.trim());
+        } catch (e) { document.getElementById("codecOut").textContent = "Invalid Base64: " + e.message; }
+      });
+      document.getElementById("btnJwtInspect").addEventListener("click", () => {
+        try {
+          const parts = document.getElementById("codecIn").value.trim().split(".");
+          if (parts.length < 2) throw new Error("Expected header.payload.signature format");
+          const hdr = JSON.stringify(JSON.parse(decodeB64Url(parts[0])), null, 2);
+          const pld = JSON.stringify(JSON.parse(decodeB64Url(parts[1])), null, 2);
+          document.getElementById("codecOut").textContent = "HEADER:\n" + hdr + "\n\nPAYLOAD:\n" + pld;
+        } catch (e) { document.getElementById("codecOut").textContent = "JWT Error: " + e.message; }
+      });
+    })();
+  </script>
+</body>
+</html>

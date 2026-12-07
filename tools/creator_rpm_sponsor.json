@@ -1,0 +1,34 @@
+{
+  "id": "creator_rpm_sponsor",
+  "version": 1,
+  "title": "Creator Revenue & Sponsor",
+  "subtitle": "Estimate YouTube/Reels AdSense RPM income + fair brand sponsorship pricing.",
+  "accentHex": "#F50057",
+  "inputs": [
+    { "key": "monthlyViews", "label": "Monthly Views", "type": "number", "defaultValue": 250000, "min": 0 },
+    { "key": "rpm", "label": "Estimated RPM (per 1K views)", "type": "number", "defaultValue": 2.5, "min": 0, "prefix": "{currency}" },
+    { "key": "avgVideoViews", "label": "Avg Views Per Video", "type": "number", "defaultValue": 35000, "min": 0 },
+    { "key": "cpmSponsor", "label": "Sponsor Rate (per 1K views)", "type": "number", "defaultValue": 18, "min": 1, "prefix": "{currency}" },
+    { "key": "sponsorsPerMonth", "label": "Sponsored Integrations / Mo", "type": "slider", "defaultValue": 2, "min": 0, "max": 8, "step": 1 },
+    { "key": "agencyCutPct", "label": "Manager / Agency Cut %", "type": "slider", "defaultValue": 10, "min": 0, "max": 30, "step": 5, "suffix": "%" }
+  ],
+  "computedVariables": [
+    { "key": "adRevenue", "expression": "(monthlyViews / 1000) * rpm" },
+    { "key": "sponsorPerVideo", "expression": "(avgVideoViews / 1000) * cpmSponsor" },
+    { "key": "sponsorMonthlyGross", "expression": "sponsorPerVideo * sponsorsPerMonth" },
+    { "key": "sponsorMonthlyNet", "expression": "sponsorMonthlyGross * (1 - agencyCutPct / 100)" },
+    { "key": "totalMonthly", "expression": "adRevenue + sponsorMonthlyNet" },
+    { "key": "annualRunRate", "expression": "totalMonthly * 12" }
+  ],
+  "outputs": [
+    { "label": "Monthly Creator Income", "expression": "totalMonthly", "format": "currency", "decimals": 0, "highlight": true, "colorSign": true },
+    { "label": "Sponsor Quote / Video", "expression": "sponsorPerVideo", "format": "currency", "decimals": 0, "highlight": true },
+    { "label": "Monthly AdSense Est.", "expression": "adRevenue", "format": "currency", "decimals": 2 },
+    { "label": "Net Sponsor Revenue / Mo", "expression": "sponsorMonthlyNet", "format": "currency", "decimals": 2 },
+    { "label": "Annual Run Rate", "expression": "annualRunRate", "format": "currency", "decimals": 0 }
+  ],
+  "tips": [
+    "Finance/Tech/SaaS niches typically command $15–$40+ sponsor CPM on dedicated integrations.",
+    "Quote usage rights (whitelisting/paid ads) as +30% to +50% on top of base rate."
+  ]
+}

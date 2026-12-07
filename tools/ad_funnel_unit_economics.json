@@ -1,0 +1,47 @@
+{
+  "id": "ad_funnel_unit_economics",
+  "version": 1,
+  "title": "Paid Ads Funnel & LTV:CAC",
+  "subtitle": "Model CPC, conversion rate, customer acquisition cost, repeat orders & net funnel profit.",
+  "accentHex": "#00BFA5",
+  "inputs": [
+    { "key": "adBudget", "label": "Monthly Ad Budget", "type": "number", "defaultValue": 2500, "min": 1, "prefix": "{currency}" },
+    { "key": "cpc", "label": "Cost Per Click (CPC)", "type": "number", "defaultValue": 0.85, "min": 0.01, "prefix": "{currency}" },
+    { "key": "cvrPct", "label": "Landing Page Conversion %", "type": "slider", "defaultValue": 2.8, "min": 0.2, "max": 15.0, "step": 0.2, "suffix": "%" },
+    { "key": "aov", "label": "Average Order Value (AOV)", "type": "number", "defaultValue": 79, "min": 1, "prefix": "{currency}" },
+    { "key": "cogsPct", "label": "COGS + Delivery % of Sales", "type": "slider", "defaultValue": 38, "min": 0, "max": 85, "step": 1, "suffix": "%" },
+    { "key": "repeatOrders", "label": "12-Mo Avg Orders / Customer", "type": "slider", "defaultValue": 1.6, "min": 1.0, "max": 6.0, "step": 0.1, "suffix": "x" }
+  ],
+  "computedVariables": [
+    { "key": "clicks", "expression": "ifpos(cpc, adBudget / cpc, 0)" },
+    { "key": "newCustomers", "expression": "clicks * (cvrPct / 100)" },
+    { "key": "cac", "expression": "ifpos(newCustomers, adBudget / newCustomers, adBudget)" },
+    { "key": "frontRevenue", "expression": "newCustomers * aov" },
+    { "key": "grossMarginFactor", "expression": "max(0, 1 - (cogsPct / 100))" },
+    { "key": "ltvRevenue", "expression": "aov * repeatOrders" },
+    { "key": "ltvGrossProfit", "expression": "ltvRevenue * grossMarginFactor" },
+    { "key": "ltvCacRatio", "expression": "ifpos(cac, ltvGrossProfit / cac, 0)" },
+    { "key": "net12MoProfit", "expression": "(frontRevenue * repeatOrders * grossMarginFactor) - adBudget" }
+  ],
+  "outputs": [
+    { "label": "12-Mo Net Profit", "expression": "net12MoProfit", "format": "currency", "decimals": 2, "highlight": true, "colorSign": true },
+    { "label": "LTV : CAC Ratio", "expression": "ltvCacRatio", "format": "number", "decimals": 2, "suffix": "x", "highlight": true },
+    { "label": "Customer Acquisition Cost", "expression": "cac", "format": "currency", "decimals": 2 },
+    { "label": "Est. New Customers", "expression": "newCustomers", "format": "integer", "decimals": 0 },
+    { "label": "Front-End Revenue", "expression": "frontRevenue", "format": "currency", "decimals": 2 },
+    { "label": "LTV Gross Profit / Buyer", "expression": "ltvGrossProfit", "format": "currency", "decimals": 2 }
+  ],
+  "chart": {
+    "title": "Cumulative Gross Profit Across 6 Months",
+    "type": "series",
+    "stepVar": "m",
+    "steps": 6,
+    "minStep": 1,
+    "seriesExpression": "max(0, (frontRevenue * (1 + ((repeatOrders - 1) * (m - 1) / 5)) * grossMarginFactor) - adBudget)"
+  },
+  "tips": [
+    "Healthy e-commerce/SaaS acquisition targets LTV:CAC >= 3.0x.",
+    "Lifting conversion rate from 2% to 3% slashes CAC by 33% without changing ad bids."
+  ],
+  "disclaimer": "Assumes steady CPC and repeat cohort behavior over 12 months."
+}

@@ -1,0 +1,54 @@
+{
+  "id": "gst_vat_markup_calc",
+  "version": 1,
+  "title": "GST / VAT & Margin Markup",
+  "subtitle": "Switch exclusive vs inclusive tax, split CGST/SGST and compare Markup% vs Profit Margin%.",
+  "accentHex": "#10B981",
+  "inputs": [
+    { "key": "amount", "label": "Entered Amount", "type": "number", "defaultValue": 1180, "min": 0, "prefix": "{currency}" },
+    {
+      "key": "isInclusive",
+      "label": "Tax Mode",
+      "type": "select",
+      "defaultValue": 1,
+      "options": [
+        { "label": "Tax Inclusive (Extract GST/VAT)", "value": 1 },
+        { "label": "Tax Exclusive (Add GST/VAT)", "value": 0 }
+      ]
+    },
+    { "key": "taxPct", "label": "GST / VAT Slab %", "type": "slider", "defaultValue": 18, "min": 0, "max": 40, "step": 1, "suffix": "%" },
+    { "key": "unitCost", "label": "Your Cost Price (Optional Margin)", "type": "number", "defaultValue": 700, "min": 0, "prefix": "{currency}" }
+  ],
+  "computedVariables": [
+    { "key": "taxFactor", "expression": "1 + (taxPct / 100)" },
+    { "key": "netBasePrice", "expression": "ifpos(isInclusive, amount / taxFactor, amount)" },
+    { "key": "grossInvoice", "expression": "ifpos(isInclusive, amount, amount * taxFactor)" },
+    { "key": "taxAmount", "expression": "grossInvoice - netBasePrice" },
+    { "key": "halfSplitTax", "expression": "taxAmount / 2" },
+    { "key": "profitPreTax", "expression": "netBasePrice - unitCost" },
+    { "key": "grossMarginPct", "expression": "ifpos(netBasePrice, (profitPreTax / netBasePrice) * 100, 0)" },
+    { "key": "markupPct", "expression": "ifpos(unitCost, (profitPreTax / unitCost) * 100, 0)" }
+  ],
+  "outputs": [
+    { "label": "Net Taxable Amount", "expression": "netBasePrice", "format": "currency", "decimals": 2, "highlight": true },
+    { "label": "Gross Invoice Total", "expression": "grossInvoice", "format": "currency", "decimals": 2, "highlight": true },
+    { "label": "Total Tax (GST / VAT)", "expression": "taxAmount", "format": "currency", "decimals": 2 },
+    { "label": "CGST / SGST Split (50%)", "expression": "halfSplitTax", "format": "currency", "decimals": 2 },
+    { "label": "True Margin % (on Net Sale)", "expression": "grossMarginPct", "format": "percent", "decimals": 1, "colorSign": true },
+    { "label": "Markup % (on Cost)", "expression": "markupPct", "format": "percent", "decimals": 1, "colorSign": true }
+  ],
+  "chart": {
+    "title": "Invoice Value Split",
+    "type": "breakdown",
+    "breakdownItems": [
+      { "label": "Cost Price", "expression": "min(unitCost, netBasePrice)", "colorHex": "#2979FF" },
+      { "label": "Pre-Tax Profit", "expression": "max(profitPreTax, 0)", "colorHex": "#00C853" },
+      { "label": "Tax Component", "expression": "taxAmount", "colorHex": "#FF6D00" }
+    ]
+  },
+  "tips": [
+    "Never confuse Markup % with Margin % — a 50% markup on cost only yields a 33.3% margin.",
+    "In inclusive pricing, always check profit against Net Taxable Value, not gross checkout price."
+  ],
+  "disclaimer": "Verify local GST/VAT tax slabs with your accountant."
+}

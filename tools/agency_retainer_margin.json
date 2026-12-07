@@ -1,0 +1,45 @@
+{
+  "id": "agency_retainer_margin",
+  "version": 1,
+  "title": "Agency Retainer Profit",
+  "subtitle": "Price monthly retainers accurately with contractor payout, hours, software cost & net margin.",
+  "accentHex": "#FFAB00",
+  "inputs": [
+    { "key": "monthlyRetainer", "label": "Monthly Client Retainer", "type": "number", "defaultValue": 3000, "min": 1, "prefix": "{currency}" },
+    { "key": "contractorCost", "label": "Contractor / Talent Cost", "type": "number", "defaultValue": 950, "min": 0, "prefix": "{currency}" },
+    { "key": "toolOverhead", "label": "Software & Overhead / Mo", "type": "number", "defaultValue": 150, "min": 0, "prefix": "{currency}" },
+    { "key": "teamHours", "label": "Your Internal Delivery Hours", "type": "number", "defaultValue": 18, "min": 1, "suffix": "h" },
+    { "key": "taxReservePct", "label": "Tax Reserve %", "type": "slider", "defaultValue": 20, "min": 0, "max": 45, "step": 1, "suffix": "%" },
+    { "key": "contractMonths", "label": "Retainer Term (Months)", "type": "slider", "defaultValue": 6, "min": 1, "max": 24, "step": 1 }
+  ],
+  "computedVariables": [
+    { "key": "deliveryCost", "expression": "contractorCost + toolOverhead" },
+    { "key": "preTaxProfit", "expression": "monthlyRetainer - deliveryCost" },
+    { "key": "taxReserve", "expression": "max(preTaxProfit, 0) * (taxReservePct / 100)" },
+    { "key": "netTakeHome", "expression": "preTaxProfit - taxReserve" },
+    { "key": "grossMarginPct", "expression": "ifpos(monthlyRetainer, (preTaxProfit / monthlyRetainer) * 100, 0)" },
+    { "key": "effectiveHourly", "expression": "ifpos(teamHours, preTaxProfit / teamHours, 0)" },
+    { "key": "contractNetValue", "expression": "netTakeHome * contractMonths" }
+  ],
+  "outputs": [
+    { "label": "Net Monthly Take-Home", "expression": "netTakeHome", "format": "currency", "decimals": 2, "highlight": true, "colorSign": true },
+    { "label": "Agency Gross Margin %", "expression": "grossMarginPct", "format": "percent", "decimals": 1, "highlight": true },
+    { "label": "Pre-Tax Effective Hourly", "expression": "effectiveHourly", "format": "currency", "decimals": 2 },
+    { "label": "Total Term Net Profit", "expression": "contractNetValue", "format": "currency", "decimals": 2 },
+    { "label": "Tax Set-Aside / Month", "expression": "taxReserve", "format": "currency", "decimals": 2 }
+  ],
+  "chart": {
+    "title": "Retainer Allocation",
+    "type": "breakdown",
+    "breakdownItems": [
+      { "label": "Contractors & Tools", "expression": "deliveryCost", "colorHex": "#2979FF" },
+      { "label": "Tax Reserve", "expression": "taxReserve", "colorHex": "#FF6D00" },
+      { "label": "Net Profit", "expression": "max(netTakeHome, 0)", "colorHex": "#00C853" }
+    ]
+  },
+  "tips": [
+    "High-performing service agencies target 55%+ pre-tax gross margin on retainers.",
+    "Cap monthly ad-hoc revision hours in your SOW to protect effective hourly rate."
+  ],
+  "disclaimer": "For planning agency retainer profitability."
+}

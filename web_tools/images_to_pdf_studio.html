@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en" data-ghost-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Images to PDF Studio</title>
+  <style>
+    :root {
+      --bg: #0b0e14; --surface: #131823; --surface-2: #1a2130; --border: #273145;
+      --text: #f3f6fc; --muted: #98a4b8; --accent: #00e5ff; --accent-ink: #04131a; --danger: #ef4444; --radius: 14px;
+    }
+    html[data-ghost-theme="light"] {
+      --bg: #f4f6fa; --surface: #ffffff; --surface-2: #edf1f7; --border: #d7dfec;
+      --text: #0f172a; --muted: #526075; --accent: #0284c7; --accent-ink: #ffffff;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 16px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.45; }
+    .wrap { max-width: 720px; margin: 0 auto; display: grid; gap: 14px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+    h1 { margin: 0; font-size: 1.15rem; font-weight: 700; }
+    .sub { margin: 4px 0 0; font-size: 0.85rem; color: var(--muted); }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    @media (max-width: 520px) { .grid-2 { grid-template-columns: 1fr; } }
+    label { display: block; font-size: 0.78rem; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+    select, input[type="range"], input[type="text"] {
+      width: 100%; background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 12px; font-size: 0.9rem; outline: none;
+    }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .btn {
+      flex: 1 1 130px; min-height: 44px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); font-weight: 600; font-size: 0.88rem; cursor: pointer; padding: 10px 12px;
+    }
+    .btn-primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+    .btn-sm { flex: 0 0 auto; min-height: 34px; padding: 6px 10px; font-size: 0.78rem; }
+    .btn-danger { color: var(--danger); border-color: rgba(239,68,68,0.35); }
+    .page-card {
+      display: flex; align-items: center; gap: 10px; padding: 10px;
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; margin-top: 8px;
+    }
+    .thumb { width: 52px; height: 66px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); background: #000; }
+    .meta { flex: 1 1 auto; min-width: 0; font-size: 0.82rem; }
+    .status { font-size: 0.84rem; color: var(--muted); margin-top: 8px; }
+    input[type="file"] { display: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Images to Multi-Page PDF Studio</h1>
+      <p class="sub">Combine receipts, scans or photos into a genuine PDF 1.4 document locally — zero uploads, 100% offline.</p>
+    </div>
+
+    <div class="card">
+      <div class="grid-2">
+        <div>
+          <label for="pageSize">Page Layout</label>
+          <select id="pageSize">
+            <option value="a4" selected>A4 Portrait (595 x 842 pt)</option>
+            <option value="letter">US Letter (612 x 792 pt)</option>
+            <option value="fit">Fit Exact Image Ratio</option>
+          </select>
+        </div>
+        <div>
+          <label for="pdfName">Output Filename</label>
+          <input id="pdfName" type="text" value="scan_bundle" />
+        </div>
+      </div>
+      <div style="margin-top:10px;">
+        <label for="jpgQual">Compression Quality (<span id="qualVal">82</span>%)</label>
+        <input id="jpgQual" type="range" min="40" max="95" value="82" />
+      </div>
+      <input id="filePicker" type="file" accept="image/*" multiple />
+      <div class="btn-row">
+        <button type="button" class="btn btn-primary" id="btnAddPhotos">+ Add Images</button>
+        <button type="button" class="btn" id="btnBuildPdf" disabled>Export PDF</button>
+        <button type="button" class="btn btn-danger" id="btnClear">Clear</button>
+      </div>
+      <div class="status" id="statusText">Select 1 or more images to start building your PDF.</div>
+    </div>
+
+    <div class="card">
+      <strong>Pages (<span id="pageCount">0</span>)</strong>
+      <div id="pageList"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      let pages = []; // { name, width, height, imgEl }
+      const filePicker = document.getElementById("filePicker");
+      const pageSize = document.getElementById("pageSize");
+      const jpgQual = document.getElementById("jpgQual");
+      const qualVal = document.getElementById("qualVal");
+      const pdfName = document.getElementById("pdfName");
+      const pageList = document.getElementById("pageList");
+      const pageCount = document.getElementById("pageCount");
+      const statusText = document.getElementById("statusText");
+      const btnBuildPdf = document.getElementById("btnBuildPdf");
+
+      jpgQual.addEventListener("input", () => { qualVal.textContent = jpgQual.value; });
+      document.getElementById("btnAddPhotos").addEventListener("click", () => filePicker.click());
+      document.getElementById("btnClear").addEventListener("click", () => {
+        pages.forEach((p) => URL.revokeObjectURL(p.url));
+        pages = [];
+        renderPages();
+        statusText.textContent = "Cleared pages.";
+      });
+
+      function loadImageFile(file) {
+        return new Promise((resolve, reject) => {
+          const url = URL.createObjectURL(file);
+          const img = new Image();
+          img.onload = () => resolve({ name: file.name, url, width: img.naturalWidth, height: img.naturalHeight, img });
+          img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Could not decode " + file.name)); };
+          img.src = url;
+        });
+      }
+
+      filePicker.addEventListener("change", async () => {
+        const files = Array.from(filePicker.files || []);
+        filePicker.value = "";
+        if (!files.length) return;
+        statusText.textContent = "Loading " + files.length + " image(s)...";
+        for (const f of files) {
+          try {
+            pages.push(await loadImageFile(f));
+          } catch (e) {
+            statusText.textContent = e.message;
+          }
+        }
+        renderPages();
+        statusText.textContent = pages.length + " page(s) ready for PDF export.";
+      });
+
+      function renderPages() {
+        pageCount.textContent = String(pages.length);
+        btnBuildPdf.disabled = pages.length === 0;
+        pageList.replaceChildren();
+        if (!pages.length) {
+          const empty = document.createElement("p");
+          empty.className = "sub";
+          empty.textContent = "No images added yet.";
+          pageList.appendChild(empty);
+          return;
+        }
+        pages.forEach((p, idx) => {
+          const row = document.createElement("div");
+          row.className = "page-card";
+
+          const img = document.createElement("img");
+          img.className = "thumb";
+          img.src = p.url;
+          img.alt = p.name;
+
+          const meta = document.createElement("div");
+          meta.className = "meta";
+          const title = document.createElement("div");
+          title.style.fontWeight = "600";
+          title.textContent = "Page " + (idx + 1) + ": " + p.name;
+          const dim = document.createElement("div");
+          dim.className = "sub";
+          dim.textContent = p.width + " x " + p.height + " px";
+          meta.append(title, dim);
+
+          const up = document.createElement("button");
+          up.type = "button";
+          up.className = "btn btn-sm";
+          up.textContent = "Up";
+          up.disabled = idx === 0;
+          up.addEventListener("click", () => {
+            [pages[idx - 1], pages[idx]] = [pages[idx], pages[idx - 1]];
+            renderPages();
+          });
+
+          const del = document.createElement("button");
+          del.type = "button";
+          del.className = "btn btn-sm btn-danger";
+          del.textContent = "X";
+          del.addEventListener("click", () => {
+            URL.revokeObjectURL(pages[idx].url);
+            pages.splice(idx, 1);
+            renderPages();
+          });
+
+          row.append(img, meta, up, del);
+          pageList.appendChild(row);
+        });
+      }
+
+      function renderJpegBytes(page, quality) {
+        const maxDim = 1800;
+        const scale = Math.min(1, maxDim / Math.max(page.width, page.height));
+        const w = Math.max(1, Math.round(page.width * scale));
+        const h = Math.max(1, Math.round(page.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(page.img, 0, 0, w, h);
+        const dataUrl = canvas.toDataURL("image/jpeg", quality);
+        const binStr = atob(dataUrl.split(",")[1]);
+        const bytes = new Uint8Array(binStr.length);
+        for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+        return { w, h, bytes };
+      }
+
+      function buildPdfUint8(encodedPages, mode) {
+        const enc = new TextEncoder();
+        const chunks = [];
+        let offset = 0;
+        const offsets = {};
+
+        function pushBytes(u8) {
+          chunks.push(u8);
+          offset += u8.length;
+        }
+        function pushStr(s) {
+          pushBytes(enc.encode(s));
+        }
+
+        // PDF 1.4 binary header
+        pushBytes(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2D, 0x31, 0x2E, 0x34, 0x0A, 0x25, 0xE2, 0xE3, 0xCF, 0xD3, 0x0A]));
+
+        const n = encodedPages.length;
+        const kids = [];
+        for (let i = 0; i < n; i++) kids.push((3 + i * 3) + " 0 R");
+
+        offsets[1] = offset;
+        pushStr("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+
+        offsets[2] = offset;
+        pushStr("2 0 obj\n<< /Type /Pages /Kids [" + kids.join(" ") + "] /Count " + n + " >>\nendobj\n");
+
+        for (let i = 0; i < n; i++) {
+          const p = encodedPages[i];
+          const pageId = 3 + i * 3;
+          const contId = 4 + i * 3;
+          const imgId = 5 + i * 3;
+
+          let pageW = 595.28, pageH = 841.89;
+          if (mode === "letter") { pageW = 612; pageH = 792; }
+          else if (mode === "fit") { pageW = p.w * 0.75; pageH = p.h * 0.75; }
+
+          const margin = mode === "fit" ? 0 : 24;
+          const availW = Math.max(10, pageW - margin * 2);
+          const availH = Math.max(10, pageH - margin * 2);
+          const s = Math.min(availW / p.w, availH / p.h);
+          const drawW = (p.w * s).toFixed(2);
+          const drawH = (p.h * s).toFixed(2);
+          const offX = ((pageW - p.w * s) / 2).toFixed(2);
+          const offY = ((pageH - p.h * s) / 2).toFixed(2);
+
+          const streamText = "q\n" + drawW + " 0 0 " + drawH + " " + offX + " " + offY + " cm\n/Im0 Do\nQ\n";
+          const streamBytes = enc.encode(streamText);
+
+          offsets[pageId] = offset;
+          pushStr(
+            pageId + " 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " +
+            pageW.toFixed(2) + " " + pageH.toFixed(2) +
+            "] /Resources << /XObject << /Im0 " + imgId + " 0 R >> >> /Contents " + contId + " 0 R >>\nendobj\n"
+          );
+
+          offsets[contId] = offset;
+          pushStr(contId + " 0 obj\n<< /Length " + streamBytes.length + " >>\nstream\n");
+          pushBytes(streamBytes);
+          pushStr("\nendstream\nendobj\n");
+
+          offsets[imgId] = offset;
+          pushStr(
+            imgId + " 0 obj\n<< /Type /XObject /Subtype /Image /Width " + p.w +
+            " /Height " + p.h + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " +
+            p.bytes.length + " >>\nstream\n"
+          );
+          pushBytes(p.bytes);
+          pushStr("\nendstream\nendobj\n");
+        }
+
+        const totalObjs = 2 + n * 3;
+        const xrefPos = offset;
+        pushStr("xref\n0 " + (totalObjs + 1) + "\n0000000000 65535 f \n");
+        for (let id = 1; id <= totalObjs; id++) {
+          pushStr(String(offsets[id]).padStart(10, "0") + " 00000 n \n");
+        }
+        pushStr("trailer\n<< /Size " + (totalObjs + 1) + " /Root 1 0 R >>\nstartxref\n" + xrefPos + "\n%%EOF\n");
+
+        const out = new Uint8Array(offset);
+        let pos = 0;
+        for (const c of chunks) {
+          out.set(c, pos);
+          pos += c.length;
+        }
+        return out;
+      }
+
+      function uint8ToBase64(u8) {
+        let bin = "";
+        const step = 0x8000;
+        for (let i = 0; i < u8.length; i += step) {
+          bin += String.fromCharCode.apply(null, u8.subarray(i, i + step));
+        }
+        return btoa(bin);
+      }
+
+      btnBuildPdf.addEventListener("click", () => {
+        if (!pages.length) return;
+        const quality = Number(jpgQual.value) / 100;
+        statusText.textContent = "Generating multi-page PDF...";
+        setTimeout(() => {
+          try {
+            const encoded = pages.map((p) => renderJpegBytes(p, quality));
+            const pdfBytes = buildPdfUint8(encoded, pageSize.value);
+            const kb = Math.round(pdfBytes.length / 1024);
+            if (pdfBytes.length > 9 * 1024 * 1024) {
+              statusText.textContent = "PDF exceeds 9 MB (" + kb + " KB). Lower quality slider slightly and retry.";
+              return;
+            }
+            const cleanName = (pdfName.value || "document").replace(/[^a-zA-Z0-9_-]/g, "_") + ".pdf";
+            const b64 = uint8ToBase64(pdfBytes);
+            if (window.GhostTools && typeof window.GhostTools.saveBase64File === "function") {
+              window.GhostTools.saveBase64File(cleanName, "application/pdf", b64);
+              statusText.textContent = "Exported " + cleanName + " (" + kb + " KB, " + encoded.length + " pages).";
+            } else {
+              statusText.textContent = "Built " + cleanName + " (" + kb + " KB).";
+            }
+          } catch (err) {
+            statusText.textContent = "PDF error: " + (err && err.message ? err.message : "unknown");
+          }
+        }, 30);
+      });
+
+      renderPages();
+    })();
+  </script>
+</body>
+</html>

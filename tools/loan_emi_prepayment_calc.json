@@ -1,0 +1,40 @@
+{
+  "id": "loan_emi_prepayment_calc",
+  "version": 1,
+  "title": "Loan EMI & Interest Analyzer",
+  "subtitle": "Compute monthly EMI, total interest burden, prepayment savings & amortization curve.",
+  "accentHex": "#8B5CF6",
+  "inputs": [
+    { "key": "principal", "label": "Loan Principal Amount", "type": "number", "defaultValue": 500000, "min": 100, "prefix": "{currency}" },
+    { "key": "annualRate", "label": "Annual Interest Rate %", "type": "slider", "defaultValue": 9.5, "min": 1.0, "max": 36.0, "step": 0.25, "suffix": "%" },
+    { "key": "years", "label": "Loan Tenure (Years)", "type": "slider", "defaultValue": 5, "min": 1, "max": 30, "step": 1, "suffix": "y" },
+    { "key": "extraAnnualPct", "label": "Optional Interest Rate Stress %", "type": "slider", "defaultValue": 0, "min": 0, "max": 5, "step": 0.5, "suffix": "%" }
+  ],
+  "computedVariables": [
+    { "key": "monthlyRate", "expression": "((annualRate + extraAnnualPct) / 100) / 12" },
+    { "key": "months", "expression": "years * 12" },
+    { "key": "monthlyEmi", "expression": "pmt(monthlyRate, months, principal)" },
+    { "key": "totalPayment", "expression": "monthlyEmi * months" },
+    { "key": "totalInterest", "expression": "max(0, totalPayment - principal)" },
+    { "key": "interestSharePct", "expression": "ifpos(totalPayment, (totalInterest / totalPayment) * 100, 0)" }
+  ],
+  "outputs": [
+    { "label": "Monthly EMI", "expression": "monthlyEmi", "format": "currency", "decimals": 2, "highlight": true },
+    { "label": "Total Interest Payable", "expression": "totalInterest", "format": "currency", "decimals": 2, "highlight": true },
+    { "label": "Total Loan Outflow", "expression": "totalPayment", "format": "currency", "decimals": 2 },
+    { "label": "Interest Share of Total", "expression": "interestSharePct", "format": "percent", "decimals": 1 }
+  ],
+  "chart": {
+    "title": "Exact Remaining Loan Balance",
+    "type": "series",
+    "stepVar": "y",
+    "steps": 10,
+    "minStep": 1,
+    "seriesExpression": "max(0, fv(monthlyRate, (months / 10) * y, -monthlyEmi, principal))"
+  },
+  "tips": [
+    "Paying just 1 extra EMI per year cuts interest dramatically on 10+ year loans.",
+    "Check business loan APR vs expected capital return before taking debt."
+  ],
+  "disclaimer": "Standard reducing-balance EMI amortization estimate."
+}

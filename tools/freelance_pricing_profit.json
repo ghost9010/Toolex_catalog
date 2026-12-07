@@ -1,0 +1,47 @@
+{
+  "id": "freelance_pricing_profit",
+  "version": 1,
+  "title": "Freelance Quote & Rate",
+  "subtitle": "Price client projects with tax buffer, revision overhead & target take-home margin.",
+  "accentHex": "#FFAB00",
+  "inputs": [
+    { "key": "hourlyTarget", "label": "Target Hourly Rate", "type": "number", "defaultValue": 45, "min": 1, "prefix": "{currency}" },
+    { "key": "estHours", "label": "Estimated Work Hours", "type": "number", "defaultValue": 30, "min": 1, "suffix": "h" },
+    { "key": "bufferPct", "label": "Scope & Revision Buffer", "type": "slider", "defaultValue": 20, "min": 0, "max": 50, "step": 5, "suffix": "%" },
+    { "key": "expenses", "label": "Software / Subcontractor Costs", "type": "number", "defaultValue": 100, "min": 0, "prefix": "{currency}" },
+    { "key": "platformFeePct", "label": "Platform / FX Fee %", "type": "slider", "defaultValue": 10, "min": 0, "max": 25, "step": 1, "suffix": "%" },
+    { "key": "taxReservePct", "label": "Tax Reserve %", "type": "slider", "defaultValue": 15, "min": 0, "max": 40, "step": 1, "suffix": "%" }
+  ],
+  "computedVariables": [
+    { "key": "totalHours", "expression": "estHours * (1 + bufferPct / 100)" },
+    { "key": "baseLabor", "expression": "totalHours * hourlyTarget" },
+    { "key": "grossNeeded", "expression": "(baseLabor + expenses) / max(1 - (platformFeePct / 100), 0.1)" },
+    { "key": "platformFee", "expression": "grossNeeded * (platformFeePct / 100)" },
+    { "key": "preTaxProfit", "expression": "grossNeeded - platformFee - expenses" },
+    { "key": "taxReserve", "expression": "preTaxProfit * (taxReservePct / 100)" },
+    { "key": "takeHome", "expression": "preTaxProfit - taxReserve" },
+    { "key": "effectiveHourly", "expression": "takeHome / max(totalHours, 1)" }
+  ],
+  "outputs": [
+    { "label": "Client Quote Price", "expression": "grossNeeded", "format": "currency", "decimals": 0, "highlight": true },
+    { "label": "Net Take-Home", "expression": "takeHome", "format": "currency", "decimals": 0, "highlight": true, "colorSign": true },
+    { "label": "Buffered Hours", "expression": "totalHours", "format": "number", "decimals": 1, "suffix": "h" },
+    { "label": "Platform / FX Fees", "expression": "platformFee", "format": "currency", "decimals": 2 },
+    { "label": "Tax Reserve", "expression": "taxReserve", "format": "currency", "decimals": 2 },
+    { "label": "Effective Hourly Net", "expression": "effectiveHourly", "format": "currency", "decimals": 2 }
+  ],
+  "chart": {
+    "title": "Quote Breakdown",
+    "type": "breakdown",
+    "breakdownItems": [
+      { "label": "Take-Home", "expression": "takeHome", "colorHex": "#00C853" },
+      { "label": "Tax Reserve", "expression": "taxReserve", "colorHex": "#2979FF" },
+      { "label": "Platform Fees", "expression": "platformFee", "colorHex": "#FF6D00" },
+      { "label": "Direct Costs", "expression": "expenses", "colorHex": "#AA00FF" }
+    ]
+  },
+  "tips": [
+    "Always include a 15–25% buffer for meetings, revisions, and deployment.",
+    "Collect 30–50% advance milestone before starting custom client work."
+  ]
+}

@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en" data-ghost-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Image Compressor & EXIF Stripper</title>
+  <style>
+    :root {
+      --bg: #0b0e14; --surface: #131823; --surface-2: #1a2130; --border: #273145;
+      --text: #f3f6fc; --muted: #98a4b8; --accent: #00e5ff; --accent-ink: #04131a; --ok: #22c55e; --radius: 14px;
+    }
+    html[data-ghost-theme="light"] {
+      --bg: #f4f6fa; --surface: #ffffff; --surface-2: #edf1f7; --border: #d7dfec;
+      --text: #0f172a; --muted: #526075; --accent: #0284c7; --accent-ink: #ffffff;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 16px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.45; }
+    .wrap { max-width: 720px; margin: 0 auto; display: grid; gap: 14px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+    h1 { margin: 0; font-size: 1.15rem; font-weight: 700; }
+    .sub { margin: 4px 0 0; font-size: 0.85rem; color: var(--muted); }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    @media (max-width: 520px) { .grid-2 { grid-template-columns: 1fr; } }
+    label { display: block; font-size: 0.78rem; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+    select, input[type="range"] {
+      width: 100%; background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 12px; font-size: 0.9rem; outline: none;
+    }
+    .stats {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px;
+    }
+    .stat { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; text-align: center; }
+    .stat-k { font-size: 0.74rem; color: var(--muted); }
+    .stat-v { font-size: 0.96rem; font-weight: 800; margin-top: 2px; }
+    .ok { color: var(--ok); }
+    .preview-box {
+      width: 100%; max-height: 300px; display: flex; justify-content: center; align-items: center;
+      background: #05070b; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; padding: 8px;
+    }
+    .preview-box img { max-width: 100%; max-height: 280px; object-fit: contain; border-radius: 8px; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .btn {
+      flex: 1 1 130px; min-height: 44px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); font-weight: 600; font-size: 0.88rem; cursor: pointer; padding: 10px 12px;
+    }
+    .btn-primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+    input[type="file"] { display: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Image Compressor &amp; EXIF Stripper</h1>
+      <p class="sub">Resize, convert PNG/JPG/WebP, compress file size &amp; automatically wipe camera GPS/EXIF metadata offline.</p>
+    </div>
+
+    <div class="card">
+      <div class="grid-2">
+        <div>
+          <label for="outFormat">Target Format</label>
+          <select id="outFormat">
+            <option value="image/webp" selected>WebP (Smallest)</option>
+            <option value="image/jpeg">JPEG (Universal)</option>
+            <option value="image/png">PNG (Lossless)</option>
+          </select>
+        </div>
+        <div>
+          <label for="maxDim">Max Width / Height</label>
+          <select id="maxDim">
+            <option value="0">Original Size</option>
+            <option value="1920" selected>1920 px (HD Web)</option>
+            <option value="1280">1280 px (Fast Social)</option>
+            <option value="800">800 px (Thumb / Upload)</option>
+          </select>
+        </div>
+      </div>
+      <div style="margin-top:10px;">
+        <label for="qualSlider">Quality (<span id="qualText">78</span>%)</label>
+        <input id="qualSlider" type="range" min="30" max="98" value="78" />
+      </div>
+      <input id="imgInput" type="file" accept="image/*" />
+      <div class="btn-row">
+        <button type="button" class="btn btn-primary" id="btnPickImg">Choose Image</button>
+        <button type="button" class="btn" id="btnExportImg" disabled>Save Clean Image</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="preview-box" id="previewBox">
+        <span class="sub" id="emptyMsg">Pick an image to strip EXIF metadata &amp; compress offline.</span>
+        <img id="previewImg" style="display:none;" alt="Preview" />
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="stat-k">Original</div><div class="stat-v" id="stOrig">-</div></div>
+        <div class="stat"><div class="stat-k">Clean Size</div><div class="stat-v ok" id="stOut">-</div></div>
+        <div class="stat"><div class="stat-k">Saved</div><div class="stat-v" id="stPct">-</div></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const imgInput = document.getElementById("imgInput");
+      const outFormat = document.getElementById("outFormat");
+      const maxDim = document.getElementById("maxDim");
+      const qualSlider = document.getElementById("qualSlider");
+      const qualText = document.getElementById("qualText");
+      const previewImg = document.getElementById("previewImg");
+      const emptyMsg = document.getElementById("emptyMsg");
+      const btnExportImg = document.getElementById("btnExportImg");
+      const stOrig = document.getElementById("stOrig");
+      const stOut = document.getElementById("stOut");
+      const stPct = document.getElementById("stPct");
+
+      let currentFile = null;
+      let loadedImage = null;
+      let lastDataUrl = "";
+      let lastExt = "webp";
+
+      document.getElementById("btnPickImg").addEventListener("click", () => imgInput.click());
+      qualSlider.addEventListener("input", () => {
+        qualText.textContent = qualSlider.value;
+        processImage();
+      });
+      outFormat.addEventListener("change", processImage);
+      maxDim.addEventListener("change", processImage);
+
+      imgInput.addEventListener("change", () => {
+        const f = imgInput.files && imgInput.files[0];
+        imgInput.value = "";
+        if (!f) return;
+        currentFile = f;
+        const url = URL.createObjectURL(f);
+        const im = new Image();
+        im.onload = () => {
+          URL.revokeObjectURL(url);
+          loadedImage = im;
+          processImage();
+        };
+        im.onerror = () => {
+          URL.revokeObjectURL(url);
+          emptyMsg.textContent = "Unable to decode selected image.";
+        };
+        im.src = url;
+      });
+
+      function fmtKb(bytes) {
+        return bytes >= 1048576 ? (bytes / 1048576).toFixed(2) + " MB" : Math.max(1, Math.round(bytes / 1024)) + " KB";
+      }
+
+      function processImage() {
+        if (!loadedImage || !currentFile) return;
+        const limit = Number(maxDim.value);
+        let w = loadedImage.naturalWidth;
+        let h = loadedImage.naturalHeight;
+        if (limit > 0 && Math.max(w, h) > limit) {
+          const s = limit / Math.max(w, h);
+          w = Math.max(1, Math.round(w * s));
+          h = Math.max(1, Math.round(h * s));
+        }
+
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        const mime = outFormat.value;
+        if (mime === "image/jpeg") {
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, w, h);
+        }
+        // Re-encoding via Canvas strips all EXIF, GPS & device serial headers
+        ctx.drawImage(loadedImage, 0, 0, w, h);
+        const q = Number(qualSlider.value) / 100;
+        lastDataUrl = mime === "image/png" ? canvas.toDataURL(mime) : canvas.toDataURL(mime, q);
+        lastExt = mime === "image/jpeg" ? "jpg" : mime === "image/png" ? "png" : "webp";
+
+        const b64 = lastDataUrl.split(",")[1] || "";
+        const outBytes = Math.floor((b64.length * 3) / 4);
+        const savedPct = Math.round(((currentFile.size - outBytes) / Math.max(1, currentFile.size)) * 100);
+
+        previewImg.src = lastDataUrl;
+        previewImg.style.display = "block";
+        emptyMsg.style.display = "none";
+        btnExportImg.disabled = false;
+
+        stOrig.textContent = fmtKb(currentFile.size);
+        stOut.textContent = fmtKb(outBytes) + " (" + w + "x" + h + ")";
+        stPct.textContent = (savedPct >= 0 ? "-" : "+") + Math.abs(savedPct) + "%";
+      }
+
+      btnExportImg.addEventListener("click", () => {
+        if (!lastDataUrl || !currentFile) return;
+        const baseName = currentFile.name.replace(/\.[^.]+$/, "").replace(/[^a-zA-Z0-9_-]/g, "_");
+        const fileName = baseName + "_clean." + lastExt;
+        const base64 = lastDataUrl.split(",")[1];
+        if (window.GhostTools && typeof window.GhostTools.saveBase64File === "function") {
+          window.GhostTools.saveBase64File(fileName, outFormat.value, base64);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

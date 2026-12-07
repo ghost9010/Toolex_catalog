@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en" data-ghost-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Client Proposal & SOW Contract Studio</title>
+  <style>
+    :root {
+      --bg: #0b0e14; --surface: #131823; --surface-2: #1a2130; --border: #273145;
+      --text: #f3f6fc; --muted: #98a4b8; --accent: #00e5ff; --accent-ink: #04131a; --radius: 14px;
+    }
+    html[data-ghost-theme="light"] {
+      --bg: #f4f6fa; --surface: #ffffff; --surface-2: #edf1f7; --border: #d7dfec;
+      --text: #0f172a; --muted: #526075; --accent: #0284c7; --accent-ink: #ffffff;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 16px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.48; }
+    .wrap { max-width: 720px; margin: 0 auto; display: grid; gap: 14px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+    h1 { margin: 0; font-size: 1.15rem; font-weight: 700; }
+    .sub { margin: 4px 0 0; font-size: 0.85rem; color: var(--muted); }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    @media (max-width: 520px) { .grid-2 { grid-template-columns: 1fr; } }
+    label { display: block; font-size: 0.78rem; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+    input, textarea, select {
+      width: 100%; background: var(--surface-2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 0.9rem; outline: none;
+    }
+    textarea { min-height: 82px; resize: vertical; }
+    .sheet {
+      background: #ffffff; color: #0f172a; border-radius: 12px; padding: 18px;
+      border: 1px solid #cbd5e1; white-space: pre-wrap; font-size: 0.84rem; font-family: Georgia, serif;
+    }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn {
+      flex: 1 1 130px; min-height: 44px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); font-weight: 600; font-size: 0.88rem; cursor: pointer; padding: 10px 12px;
+    }
+    .btn-primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+    .toast {
+      position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+      background: #0f172a; color: #fff; padding: 9px 14px; border-radius: 999px; font-size: 0.82rem;
+      border: 1px solid var(--accent); opacity: 0; pointer-events: none; transition: opacity 0.18s;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Client Proposal &amp; SOW Contract Studio</h1>
+      <p class="sub">Generate clean freelancer/agency Statement of Work agreements offline &amp; share instantly.</p>
+    </div>
+
+    <div class="card">
+      <div class="grid-2">
+        <div><label for="provider">Your Name / Agency</label><input id="provider" value="Apex Creative Studio" /></div>
+        <div><label for="client">Client Company</label><input id="client" value="Northstar Commerce LLC" /></div>
+        <div><label for="projectTitle">Project Title</label><input id="projectTitle" value="Conversion Redesign &amp; Tracking Suite" /></div>
+        <div><label for="totalFee">Total Fee</label><input id="totalFee" value="$1,800 USD" /></div>
+        <div><label for="timeline">Delivery Timeline</label><input id="timeline" value="14 Calendar Days" /></div>
+        <div>
+          <label for="paymentSplit">Payment Milestone</label>
+          <select id="paymentSplit">
+            <option value="50% Deposit on Signing, 50% Prior to Final Delivery" selected>50% Deposit / 50% Final</option>
+            <option value="40% Start, 30% Midpoint Review, 30% Handover">40% / 30% / 30% Milestones</option>
+            <option value="100% Upfront Retainer Billing">100% Upfront</option>
+          </select>
+        </div>
+      </div>
+      <div style="margin-top:10px;">
+        <label for="deliverables">Deliverables &amp; Scope Boundaries</label>
+        <textarea id="deliverables">- High-converting landing layout &amp; mobile polish
+- GA4 + Pixel event instrumentation check
+- Up to 2 included revision rounds within 7 days of preview</textarea>
+      </div>
+      <div style="margin-top:10px;">
+        <label for="ipClause">IP &amp; Late Payment Terms</label>
+        <textarea id="ipClause">Full commercial rights transfer upon cleared final payment. Additional features outside listed deliverables are quoted via written addendum.</textarea>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:700; margin-bottom:8px;">Agreement Preview</div>
+      <div class="sheet" id="contractPreview"></div>
+    </div>
+
+    <div class="btn-row">
+      <button type="button" class="btn btn-primary" id="btnShare">Share Agreement</button>
+      <button type="button" class="btn" id="btnCopy">Copy Text</button>
+      <button type="button" class="btn" id="btnExportTxt">Export .TXT File</button>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (function () {
+      const ids = ["provider", "client", "projectTitle", "totalFee", "timeline", "paymentSplit", "deliverables", "ipClause"];
+      const els = {};
+      ids.forEach((id) => { els[id] = document.getElementById(id); });
+      const preview = document.getElementById("contractPreview");
+      const toast = document.getElementById("toast");
+
+      function showToast(msg) {
+        toast.textContent = msg;
+        toast.classList.add("show");
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => toast.classList.remove("show"), 2000);
+      }
+
+      function buildText() {
+        const today = new Date().toISOString().slice(0, 10);
+        return [
+          "STATEMENT OF WORK & SERVICE AGREEMENT",
+          "Date: " + today,
+          "",
+          "1. PARTIES",
+          "Service Provider: " + els.provider.value,
+          "Client: " + els.client.value,
+          "",
+          "2. PROJECT SCOPE (" + els.projectTitle.value + ")",
+          els.deliverables.value,
+          "",
+          "3. TIMELINE & FEES",
+          "Timeline: " + els.timeline.value,
+          "Total Fee: " + els.totalFee.value,
+          "Payment Terms: " + els.paymentSplit.value,
+          "",
+          "4. INTELLECTUAL PROPERTY & CHANGES",
+          els.ipClause.value,
+          "",
+          "Authorized Client Approval: ______________________   Date: __________",
+          "Provider Signature:        ______________________   Date: __________"
+        ].join("\n");
+      }
+
+      function render() {
+        preview.textContent = buildText();
+      }
+
+      ids.forEach((id) => els[id].addEventListener("input", render));
+
+      document.getElementById("btnCopy").addEventListener("click", () => {
+        const txt = buildText();
+        if (window.GhostTools && typeof window.GhostTools.copyText === "function") {
+          window.GhostTools.copyText(txt);
+        }
+        showToast("Agreement copied");
+      });
+
+      document.getElementById("btnShare").addEventListener("click", () => {
+        const txt = buildText();
+        if (window.GhostTools && typeof window.GhostTools.shareText === "function") {
+          window.GhostTools.shareText("SOW: " + els.projectTitle.value, txt);
+        }
+      });
+
+      document.getElementById("btnExportTxt").addEventListener("click", () => {
+        const txt = buildText();
+        const base64 = btoa(unescape(encodeURIComponent(txt)));
+        const name = (els.client.value || "client").replace(/[^a-zA-Z0-9_-]/g, "_") + "_SOW.txt";
+        if (window.GhostTools && typeof window.GhostTools.saveBase64File === "function") {
+          window.GhostTools.saveBase64File(name, "text/plain", base64);
+          showToast("Exported " + name);
+        }
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>

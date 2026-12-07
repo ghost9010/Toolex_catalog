@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en" data-ghost-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Client Proof Cam & QR Link Studio</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --surface: #131823;
+      --surface-2: #1a2130;
+      --border: #273145;
+      --text: #f3f6fc;
+      --muted: #98a4b8;
+      --accent: #00e5ff;
+      --accent-ink: #04131a;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --radius: 14px;
+    }
+
+    html[data-ghost-theme="light"] {
+      --bg: #f4f6fa;
+      --surface: #ffffff;
+      --surface-2: #edf1f7;
+      --border: #d7dfec;
+      --text: #0f172a;
+      --muted: #526075;
+      --accent: #0284c7;
+      --accent-ink: #ffffff;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    .wrap {
+      max-width: 720px;
+      margin: 0 auto;
+      display: grid;
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    .sub {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    .viewport-box {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #05070b;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    video, canvas {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .hidden { display: none !important; }
+
+    .placeholder {
+      text-align: center;
+      padding: 20px;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    @media (max-width: 520px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    input, select {
+      width: 100%;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.9rem;
+      outline: none;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .btn {
+      flex: 1 1 140px;
+      min-height: 44px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 0.88rem;
+      cursor: pointer;
+      padding: 10px 14px;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: var(--accent);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      margin-top: 8px;
+    }
+
+    .scan-result {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 0.86rem;
+      word-break: break-word;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Proof Cam &amp; QR Inspector</h1>
+      <p class="sub">Capture client delivery proofs with timestamp watermark or scan QR codes offline using device camera permission.</p>
+      <div class="status-pill" id="camStatus">Camera standby</div>
+    </div>
+
+    <div class="card">
+      <div class="viewport-box">
+        <video id="video" class="hidden" playsinline autoplay muted></video>
+        <canvas id="canvas" class="hidden"></canvas>
+        <div class="placeholder" id="placeholder">
+          Tap <strong>Start Camera</strong> to capture a timestamped business proof photo or inspect QR links.
+        </div>
+      </div>
+
+      <div class="btn-row" style="margin-top: 12px;">
+        <button type="button" class="btn btn-primary" id="btnStart">Start Camera</button>
+        <button type="button" class="btn" id="btnFlip">Switch Lens</button>
+        <button type="button" class="btn" id="btnCapture">Capture Proof</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="grid-2">
+        <div>
+          <label for="stampText">Business Watermark Label</label>
+          <input id="stampText" value="VERIFIED • STUDIO APEX" />
+        </div>
+        <div>
+          <label for="badgeStatus">Status Tag</label>
+          <select id="badgeStatus">
+            <option value="PAID">PAID</option>
+            <option value="DISPATCHED" selected>DISPATCHED</option>
+            <option value="APPROVED">APPROVED</option>
+            <option value="ORIGINAL">ORIGINAL</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="btn-row" style="margin-top: 12px;">
+        <button type="button" class="btn btn-primary" id="btnExport">Save Stamped PNG</button>
+        <button type="button" class="btn" id="btnScanQr">Scan QR Frame</button>
+        <button type="button" class="btn" id="btnCopyScan">Copy Result</button>
+      </div>
+
+      <div class="scan-result" id="scanOutput" style="margin-top: 10px;">
+        No captured proof or QR code yet.
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const video = document.getElementById("video");
+      const canvas = document.getElementById("canvas");
+      const placeholder = document.getElementById("placeholder");
+      const camStatus = document.getElementById("camStatus");
+      const stampText = document.getElementById("stampText");
+      const badgeStatus = document.getElementById("badgeStatus");
+      const scanOutput = document.getElementById("scanOutput");
+
+      let stream = null;
+      let facingMode = "environment";
+      let hasCapture = false;
+      let lastText = "";
+
+      function stopCamera() {
+        if (stream) {
+          stream.getTracks().forEach((t) => t.stop());
+          stream = null;
+        }
+      }
+
+      async function startCamera() {
+        stopCamera();
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          camStatus.textContent = "Camera API unavailable on this WebView";
+          return;
+        }
+        try {
+          camStatus.textContent = "Requesting camera access...";
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: facingMode },
+            audio: false
+          });
+          video.srcObject = stream;
+          await video.play();
+          hasCapture = false;
+          canvas.classList.add("hidden");
+          placeholder.classList.add("hidden");
+          video.classList.remove("hidden");
+          camStatus.textContent = "Live camera active (" + facingMode + ")";
+        } catch (err) {
+          camStatus.textContent = "Camera denied or unavailable: " + (err && err.message ? err.message : "Permission required");
+        }
+      }
+
+      function captureProof() {
+        if (!stream || video.videoWidth === 0) {
+          scanOutput.textContent = "Start the camera first before capturing a proof photo.";
+          return;
+        }
+        const w = video.videoWidth;
+        const h = video.videoHeight;
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(video, 0, 0, w, h);
+
+        const barH = Math.max(64, Math.round(h * 0.12));
+        ctx.fillStyle = "rgba(11, 14, 20, 0.82)";
+        ctx.fillRect(0, h - barH, w, barH);
+
+        const tag = badgeStatus.value || "VERIFIED";
+        const label = stampText.value || "GHOST TOOLS PROOF";
+        const ts = new Date().toISOString().replace("T", " ").slice(0, 19) + " UTC";
+
+        ctx.fillStyle = "#00e5ff";
+        ctx.font = "bold " + Math.max(18, Math.round(barH * 0.34)) + "px sans-serif";
+        ctx.fillText(tag + "  |  " + label, 22, h - Math.round(barH * 0.52));
+
+        ctx.fillStyle = "#e2e8f0";
+        ctx.font = Math.max(14, Math.round(barH * 0.25)) + "px monospace";
+        ctx.fillText(ts, 22, h - Math.round(barH * 0.18));
+
+        hasCapture = true;
+        video.classList.add("hidden");
+        canvas.classList.remove("hidden");
+        lastText = tag + " | " + label + " | " + ts;
+        scanOutput.textContent = "Captured proof: " + lastText;
+      }
+
+      async function scanQrFromFrame() {
+        if (!("BarcodeDetector" in window)) {
+          scanOutput.textContent = "This Android WebView does not expose BarcodeDetector; proof capture works offline.";
+          return;
+        }
+        const source = hasCapture ? canvas : (video.videoWidth > 0 ? video : null);
+        if (!source) {
+          scanOutput.textContent = "Start camera or capture a frame first.";
+          return;
+        }
+        try {
+          const detector = new window.BarcodeDetector({ formats: ["qr_code", "ean_13", "code_128"] });
+          const results = await detector.detect(source);
+          if (results && results.length > 0) {
+            lastText = results[0].rawValue || "";
+            scanOutput.textContent = "Decoded: " + lastText;
+          } else {
+            scanOutput.textContent = "No QR/barcode detected in frame. Center code and retry.";
+          }
+        } catch (err) {
+          scanOutput.textContent = "Scan error: " + (err && err.message ? err.message : "unknown");
+        }
+      }
+
+      function exportPng() {
+        if (!hasCapture) {
+          captureProof();
+          if (!hasCapture) return;
+        }
+        const dataUrl = canvas.toDataURL("image/png");
+        const base64 = dataUrl.split(",")[1];
+        const fileName = "proof_" + Date.now() + ".png";
+        if (window.GhostTools && typeof window.GhostTools.saveBase64File === "function") {
+          window.GhostTools.saveBase64File(fileName, "image/png", base64);
+          scanOutput.textContent = "Exported stamped PNG: " + fileName;
+        } else {
+          const a = document.createElement("a");
+          a.href = dataUrl;
+          a.download = fileName;
+          a.click();
+        }
+      }
+
+      document.getElementById("btnStart").addEventListener("click", startCamera);
+      document.getElementById("btnFlip").addEventListener("click", () => {
+        facingMode = facingMode === "environment" ? "user" : "environment";
+        startCamera();
+      });
+      document.getElementById("btnCapture").addEventListener("click", captureProof);
+      document.getElementById("btnScanQr").addEventListener("click", scanQrFromFrame);
+      document.getElementById("btnExport").addEventListener("click", exportPng);
+      document.getElementById("btnCopyScan").addEventListener("click", () => {
+        if (!lastText) return;
+        if (window.GhostTools && typeof window.GhostTools.copyText === "function") {
+          window.GhostTools.copyText(lastText);
+          scanOutput.textContent = "Copied: " + lastText;
+        }
+      });
+
+      window.addEventListener("beforeunload", stopCamera);
+    })();
+  </script>
+</body>
+</html>
